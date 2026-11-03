@@ -17,7 +17,7 @@
  * Prices are never *written* from cache into a decision silently: the header
  * is what lets the interface tell the farmer the figure may be old.
  */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL_CACHE = `agri-shell-${VERSION}`;
 const DATA_CACHE = `agri-data-${VERSION}`;
 
@@ -39,7 +39,14 @@ async function buildAssets() {
 
 // Endpoints worth keeping a copy of. Auth and mutations are excluded: a stale
 // login or a replayed listing would be wrong, not merely old.
-const CACHEABLE_API = [/^\/api\/mandis/, /^\/api\/prices/, /^\/api\/queries\/languages/];
+// The catalog is kept too, so the crop and district pickers keep every option
+// offline instead of falling back to a short built-in list.
+const CACHEABLE_API = [
+  /^\/api\/mandis/,
+  /^\/api\/prices/,
+  /^\/api\/queries\/languages/,
+  /^\/api\/catalog/,
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -79,7 +86,7 @@ async function networkFirst(request) {
     if (response.ok) cache.put(request, response.clone());
     return response;
   } catch (error) {
-    const cached = await cache.match(request);
+    const cached = await cache.match(request, MATCH);
     if (!cached) throw error;
     // Tell the app the figures are from cache so it can label them.
     const headers = new Headers(cached.headers);
@@ -92,8 +99,16 @@ async function networkFirst(request) {
   }
 }
 
+// Vary is ignored when serving the shell and hashed assets: the gateway's
+// CORS layer marks every response `Vary: Origin`, files precached at install
+// were stored without an Origin header, and module scripts are requested with
+// one — so without this every precached route chunk missed the cache, went to
+// the network and, offline, failed to load. A hashed file has one content
+// whatever the request headers, which is what makes ignoring Vary safe.
+const MATCH = { ignoreVary: true };
+
 async function cacheFirst(request) {
-  const cached = await caches.match(request);
+  const cached = await caches.match(request, MATCH);
   if (cached) return cached;
 
   const response = await fetch(request);
@@ -119,7 +134,7 @@ self.addEventListener('fetch', (event) => {
   // Client-side routes have no file of their own; they are the app shell.
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(() => caches.match('/').then((r) => r || Response.error())),
+      fetch(request).catch(() => caches.match('/', MATCH).then((r) => r || Response.error())),
     );
     return;
   }
