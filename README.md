@@ -7,7 +7,9 @@ from **live Government of India data**, never from the language model's memory.
 
 Farmers can reach it through the web app or over **WhatsApp**, see a **trained
 price forecast** for the week ahead, get a **weather-driven supply warning**,
-and sell directly through a **farmer–buyer marketplace**.
+and sell directly through a **farmer–buyer marketplace**. It understands
+**73 Agmarknet commodities** and **555 districts in every state and union
+territory with mandis**, however the farmer spells them.
 
 > Sachin Chauhan (25CSM1S13) · M.Tech CSE, National Institute of Technology
 > Warangal · Summer Internship Project
@@ -39,6 +41,13 @@ is *stripped from the response*, not merely labelled.
 rendered in an Explainable AI panel. The farmer study in the report found this
 to be the single most valued feature: seeing what the assistant checked is what
 made participants willing to act on its advice.
+
+**Accuracy is measured on questions it was not built around.** The test set
+written with the parser scored 100% and meant little: on blind questions the
+original parser got 13–22% of queries fully right. On a holdout scored once,
+before any fix was made against it, this version gets **85%** — crop 97%,
+district 95.5%, intent 94% — and an Accuracy page in the app shows every figure
+with how it was measured. See [docs/ACCURACY.md](docs/ACCURACY.md).
 
 **It runs without any API keys.** With no credentials configured the service
 still executes the complete pipeline — deterministic tool orchestration, a
@@ -194,6 +203,18 @@ Chapter 6.3 lists future work. All of it is built:
 
 Plus things the report does not mention but a farmer needs:
 
+- **All of India, however it is spelled.** 73 commodities named in all seven
+  languages, 555 districts with their old names (Allahabad, Gurgaon, Calcutta)
+  and the market towns farmers actually name (Lasalgaon, Unjha, Khanna,
+  Koyambedu), 369 PIN regions, inflected forms (नाशिकमध्ये, কলকাতায়,
+  சேலத்தில்) and typos ("tomatoe", "oinon"). See [docs/LANGUAGES.md](docs/LANGUAGES.md).
+- **Retrieval that stays on your crop and mandi.** The RAG layer drops passages
+  about other crops, prefers your district's own recent history (indexed on
+  demand) and the crop's seasonal pattern, and keeps the context mixed: on blind
+  questions, passages about the asked crop rose from 35% to 100%.
+- **A forecaster tuned per series**, with a calibrated interval, evaluated on
+  600 forecasts across a whole year rather than on one date.
+
 - **Price alerts.** A standing watch — "tell me when wheat in Patna reaches
   ₹2,600" — evaluated against the cached feed, so nobody has to check the board
   every morning.
@@ -328,6 +349,7 @@ fact check      : partially_verified
 | `GET` | `/mandi/forecast` | Trained forecast with prediction intervals |
 | `GET` | `/weather/outlook` | Weather outlook and its supply implication |
 | `GET` | `/languages` | Supported languages, for the picker |
+| `GET` | `/catalog` | Every crop and place the parser knows, for the pickers |
 | `GET` | `/health` | Liveness, plus which integrations are active |
 
 ### Gateway (port 5000)
@@ -341,6 +363,7 @@ fact check      : partially_verified
 | `POST` | `/api/queries/parse` | — | Parse without answering |
 | `GET` | `/api/queries/history` | ✓ | Past questions |
 | `GET` | `/api/queries/stats` | — | Aggregate query statistics |
+| `GET` | `/api/catalog` | — | Crops and places for the pickers |
 | `GET` | `/api/mandis` | — | Cached price records |
 | `GET` | `/api/mandis/buyers` | — | Buyer contacts |
 | `GET` | `/api/prices/trend` | — | Trend analysis |
@@ -390,62 +413,54 @@ cd ai-service && .venv/bin/python -m eval.run_eval     # accuracy report
 The suites run fully offline — no API keys, no database, no network.
 
 ```bash
-cd ai-service && .venv/bin/python -m pytest tests/ -q   # 289 tests
-cd backend    && npm test                               # 108 tests
-cd frontend   && npm test                               # 40 tests
+cd ai-service && .venv/bin/python -m pytest tests/ -q   # 395 tests
+cd backend    && npm test                               # 135 tests
+cd frontend   && npm test                               # 44 tests
 ```
 
 ### What the accuracy harness measures
 
-A held-out set of **124 labelled queries across all seven languages**, covering
-the four intents plus the tail that actually breaks parsers: code-switching,
-romanised Hindi, Marathi/Bengali/Tamil case inflection, plurals, terse
-fragments, pincodes, districts named in every supported script, and questions
-that sit genuinely between two intents.
+Four labelled sets in seven languages, with different relationships to the
+code — the full method is in [docs/ACCURACY.md](docs/ACCURACY.md):
 
-| Metric | Measured | Report target |
+| Set | Queries | Original parser | This version |
+|---|---|---|---|
+| Written with the parser (`dataset`) | 124 | 100% | 100% |
+| Blind development set (`challenge`) | 222 | 21.6% | 100% (fixed against) |
+| Holdout v1, first untouched run | 141 | 9.9% | **78.7%** |
+| Holdout v2, first untouched run | 100 | 13.0% | **85.0%** |
+
+The figure is whole-question accuracy: crop, place, intent and language all
+right. On holdout v2's first run, per field: crop 97%, district/state 95.5%,
+intent 94%, language 97%. Each holdout was scored once before anything was
+fixed against it; both include crops and market towns deliberately left out
+(mushroom, makhana, Tiptur) so the figure shows real coverage limits.
+
+| Other measures | Before | Now |
 |---|---|---|
-| Intent classification accuracy | **100%** | ≥ 90% |
-| Intent weighted F1 | **1.000** | — |
-| Language detection accuracy | **100%** | — |
-| Crop extraction accuracy | **100%** | ≥ 90% |
-| Location resolution accuracy | **100%** | ≥ 85% |
-| Price claims traceable to a source | **100%** (326/326) | ≥ 95% |
-| Unsupported figures reaching an answer | **0** | 0 |
-| Forecast beats the naive baseline | **91.4%** of series | — |
-| Mean forecast error reduction vs naive | **57.2%** | — |
-| End-to-end latency (offline) | 33 ms mean, 42 ms p95 | < 3 s |
+| RAG passages about the asked crop (blind set) | 34.9% | **100%** |
+| RAG answers with no wrong-crop evidence | 28.3% | **100%** |
+| Crop's seasonal note retrieved for trend/sell questions | 22.2% | **100%** |
+| Forecast MAPE, 600 forecasts over a year (naive: 2.04%) | 0.96% | **0.92%** |
+| Forecast 95% interval actually held | 98.4% (too wide) | **96.7%** |
+| Price figures traceable to a source (610 claims) | 100% | **100%** |
+| Unsupported figures reaching an answer | 0 | **0** |
+| End-to-end latency, offline | 33 ms mean | **~20 ms mean** |
 
-Per-intent:
+**Read these honestly.**
 
-| Intent | Precision | Recall | F1 | n |
-|---|---|---|---|---|
-| price_query | 1.000 | 1.000 | 1.000 | 64 |
-| buyer_search | 1.000 | 1.000 | 1.000 | 21 |
-| sell_advice | 1.000 | 1.000 | 1.000 | 21 |
-| trend_analysis | 1.000 | 1.000 | 1.000 | 18 |
+- **None of this is field accuracy.** The holdouts were written by one person
+  from how farmers ask; a genuine field figure needs logs from real farmers.
+- **The forecast is measured on the bundled reference series**, which are
+  smoother than real mandi prices. The comparison with the naive forecast on the
+  same series is the meaningful number; the harness prints this warning itself.
+- **A holdout stops being unseen once it is fixed against.** v1 and v2 have
+  both been fixed against since their first runs; the next unseen figure needs
+  a new holdout.
 
-**Read these honestly.** Three caveats matter, and the first is the important one:
-
-- **100% here is not 100% in the field.** Five of the six metrics sit at 1.000
-  on this set — but the set was authored alongside the system. It measures
-  whether the pipeline handles the phenomena it was built for, not how it
-  performs on traffic nobody anticipated. A genuine field accuracy number needs
-  logs from real farmers, which this project does not have.
-- **Forecast skill is 0.914 and should not be forced to 1.0.** The model beats
-  the naive baseline on 32 of 35 series. On the other three the series is flat
-  enough that repeating the last value is genuinely the better prediction —
-  that is the baseline being right, not the model being broken. Tuning until it
-  won every series would be overfitting model selection to the test set.
-
-- The forecast figures are measured on the bundled reference series, which is
-  generated from smooth seasonal curves that a linear autoregressor fits far
-  more easily than real mandi prices. The absolute error is a sanity check on
-  the implementation, not a real-world claim. The harness prints this warning
-  itself.
-
-The thresholds are pinned as tests (`tests/test_accuracy.py`) and run in CI, so
-an accuracy regression fails the build rather than waiting to be noticed.
+Floors are pinned as tests (`tests/test_accuracy.py`,
+`tests/test_india_coverage.py`) and run in CI, so a regression fails the build.
+`python -m eval.report` regenerates the figures the in-app Accuracy page shows.
 
 Coverage is otherwise weighted toward what would actually hurt a farmer: that a
 price in an answer is always traceable, that a recommendation never cites
@@ -490,8 +505,14 @@ model is no better than a naive guess. See
 
 - Speech recognition relies on the browser Web Speech API. Bhojpuri and
   Maithili have no recogniser and borrow Hindi, which degrades on those accents.
-- The intent classifier weakens on queries spanning two intents; multi-label
-  classification is the intended fix.
+- The intent classifier weakens on queries spanning two intents, and on
+  questions about *effects* ("what will the export ban do to onion prices");
+  multi-label classification is the intended fix.
+- The commodity table covers 73 of the 300+ commodities Agmarknet lists, and
+  the gazetteer the market towns farmers name most; anything else falls back to
+  the district or state, or to no crop.
+- Romanised Hindi with no function word ("jalandhar aloo mandi rate") is read
+  as English, and answered in English.
 - Agmarknet data freshness varies by state, lagging 24–48 hours in some. The UI
   labels record age, but cannot correct it.
 - The forecaster sees only price history. Arrival volumes, MSP announcements and

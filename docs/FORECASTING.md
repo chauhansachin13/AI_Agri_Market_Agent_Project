@@ -15,7 +15,7 @@ different questions.
 
 | Model | When it runs | Notes |
 |---|---|---|
-| `ridge-ar` | default | Ridge-regularised autoregression, pure Python |
+| `ridge-ar` (tuned) | default | Ridge autoregression, penalty chosen per series, conformal interval |
 | `lstm` | when PyTorch is installed | Single-layer LSTM, trained per request |
 | `seasonal-naive` | fewer than 12 observations | The honest baseline |
 
@@ -39,6 +39,18 @@ to raise.
 Multi-step forecasts are produced recursively: each prediction is appended to
 the history and becomes an input to the next step.
 
+**The penalty is chosen per series.** One λ does not suit every series: what
+steadies a volatile tomato series over-smooths a slow wheat one. For each of
+λ ∈ {0.1, 0.3, 1, 3} the model is refitted on the history before each of the
+last four week-long windows and scored on that window; the best λ is used. No
+data after the forecast origin is involved, so this is model selection, not
+tuning to an evaluation.
+
+**The calendar is passed in.** The seasonal pair is computed from the day of
+the year. Production used to call the model without it, so "annual" season
+counted days from the start of whatever window it was given; the forecast tool
+now passes the series' first date.
+
 **Why the series is standardised.** Crop prices span sugarcane at ~₹340 and
 garlic at ~₹7,800 per quintal. Fitting on raw levels would make a single ridge
 penalty mean something completely different for each crop.
@@ -57,8 +69,30 @@ forecast.
 
 ## Honesty about accuracy
 
-Every forecast is backtested on a held-out final 20% of the series and reported
-next to a naive baseline on the same split:
+`eval/run_eval.py --forecast` forecasts 50 crop–district series from twelve
+monthly origins fixed in the calendar, 7 days ahead — 600 forecasts:
+
+| Model | MAPE | Forecasts that beat naive | Series that beat naive | 95% interval held |
+|---|---|---|---|---|
+| Naive (last week's mean) | 2.04% | — | — | 99.6% |
+| Ridge, fixed λ = 1 | 0.96% | 493/600 | 50/50 | 98.4% |
+| Ridge, tuned λ | 0.92% | 495/600 | 50/50 | 96.7% |
+
+It used to forecast each series once, from today. That score moved with the
+calendar — 91.4% of series beat naive in August, 77.1% in November, with no
+code change — because a single week of a seasonal curve decided it. At the
+seasonal turning points any trend-following model overshoots and the naive
+rule wins, so an evaluation that samples a few origins says little about the
+model.
+
+**What did not work.** A validation-weighted ensemble — ridge, damped Holt,
+damped drift and two naive rules, weighted by inverse squared validation error
+(Bates–Granger) — scored 1.03–1.08% MAPE across cutoffs and fold counts, worse
+than ridge alone. On series this smooth the extra components mostly added
+validation noise to the weights. It was not shipped.
+
+Every forecast is also backtested on a held-out final 20% of its own series
+and reported next to a naive baseline on the same split:
 
 ```json
 {
@@ -80,10 +114,17 @@ skill term, a confidently-drawn but useless projection would move real advice.
 
 ## Prediction intervals
 
-Interval half-width grows as `1.96 σ √t`, where σ is the residual standard
-deviation from the training fit. The √t term is the random-walk result: a
-14-day forecast is not as certain as a 1-day forecast, and the chart draws that
-widening band rather than only stating a point value.
+The interval is calibrated on the series' own recent past (split-conformal):
+the tuned model's errors on the last eight week-long validation windows are
+divided by √t, and the half-width is their 95th percentile — with the
+finite-sample correction, `⌈0.95 (n + 1)⌉`-th smallest — times √t. The √t term
+is the random-walk result: a 14-day forecast is not as certain as a 1-day
+forecast, and the chart draws that widening band.
+
+The residual-based interval it replaced (`1.96 σ √t`, σ from the training fit)
+still applies to the plain ridge and short series. It held 98.4% of outcomes
+when it claimed 95% — honest, but wider than needed; the calibrated interval
+holds 96.7% and is about a fifth narrower.
 
 ## Fact-checking a forecast
 

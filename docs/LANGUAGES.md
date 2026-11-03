@@ -24,7 +24,8 @@ typed path is never taken away.
 
 ## Adding a language
 
-Add one `LanguageSpec` to `app/i18n/registry.py`. No other module changes.
+Add one `LanguageSpec` to `app/i18n/registry.py`, and the language's crop
+names as one more column in `app/nlp/crops.py`.
 
 ```python
 GUJARATI = LanguageSpec(
@@ -34,7 +35,7 @@ GUJARATI = LanguageSpec(
     script="gujarati",
     speech_tag="gu-IN",
     markers=("કેટલું", "છે", "ભાવ"),
-    crop_names={"Tomato": "ટામેટા", "Onion": "ડુંગળી", ...},
+    crop_names=labels_for("gu"),   # from the commodity table
     intent_triggers={"price_query": ("ભાવ", "કિંમત"), ...},
     templates={"price": "...", "sell": "...", ...},
 )
@@ -79,19 +80,37 @@ So the verb forms are enumerated instead.
 
 Both traps have regression tests.
 
-## Crop extraction and Indic inflection
+## Crop and place extraction
 
-Indic languages inflect by replacing the final vowel sign, not by appending to
-it. Marathi कांदा (onion) appears as कांद्याचा in the oblique, so the citation
-form is not even a prefix of the inflected one, and plain containment misses it.
+Crops come from one table (`app/nlp/crops.py`: 73 Agmarknet commodities, each
+named in all seven languages with its romanised and inflected forms) and places
+from the gazetteer (`app/nlp/gazetteer.py`: 555 districts in every state and
+union territory with mandis, with old names, market towns and 369 PIN
+prefixes). Both are matched by `app/nlp/textnorm.py`.
 
-Two mechanisms handle this:
+**Spelling folding.** Both the vocabulary and the query are folded to one key:
+Devanagari and Bengali lose the nukta, anusvara and chandrabindu and merge long
+and short i/u; श/ष fold to स and ळ to ल; Latin collapses doubled letters, merges
+aa/ee/oo and drops the aspirate h. गेहूं, गेहूँ, गेंहू and गेहू become one word;
+so do pyaz/pyaaz, gobi/gobhi and Nasik/Nashik.
 
-1. **Stem matching** — trailing vowel signs are stripped, so कांद matches
-   कांद्याचा, and Bengali পেঁয়াজ matches পেঁয়াজের.
-2. **Irregular forms** — where the stem itself alternates (Marathi गहू → गव्ह,
-   तांदूळ → तांदळा), the inflected stem is listed outright in
-   `extra_crop_forms`.
+**Inflection.** Indic case endings fuse to the word and often replace its final
+vowel sign: Marathi कांदा (onion) becomes कांद्याचा, Tamil சேலம் (Salem) becomes
+சேலத்தில். The matcher adds the stems inflection produces (कांद, the Marathi
+oblique मक्य, the Tamil doubled stop சேலத்) and lets a long form take any
+ending. A short form — three letters is not enough to tell तूर (pigeon pea) from
+तुरंत (immediately) — must stand alone or take a listed ending.
+
+**Words inside words.** Places are found first and blanked out before crops are
+matched, so পাট (jute) is not read inside পাটনা (Patna); multi-word crop names
+are blanked before places, so शिमला मिर्च is capsicum, not Shimla. A place name
+that is also an ordinary word (गया is "went", गुना "times", mandi "market") needs a
+place context — a locative after it, a preposition before it, or its state in
+the same question.
+
+**Typos.** A Latin word one edit away from a vocabulary form (two for long
+words; transpositions count once) is accepted when it is not a common query
+word: "oinon", "tomatoe", "wheet", "musterd".
 
 English plurals are handled separately, including the `-oes` cases: farmers
 write "tomatoes" and "onions", and the lexicon stores singulars.
@@ -114,7 +133,9 @@ against the report's Section 4.7 schema even when the farmer wrote in Tamil.
 
 ## Place names
 
-State and district names render in Devanagari for `hi`, `bho`, `mai` and `mr`
-where a known form exists. **Mandi names are never transliterated** — a farmer
+State and district names render in Devanagari for `hi`, `bho`, `mai` and `mr`,
+in Bengali and Tamil where the gazetteer has a form (every district of West
+Bengal and Tamil Nadu, and the major cities elsewhere), and in English
+otherwise — never as a guessed transliteration. **Mandi names are never transliterated** — a farmer
 looks for the name painted on the yard gate, which is the one Agmarknet
 publishes.
