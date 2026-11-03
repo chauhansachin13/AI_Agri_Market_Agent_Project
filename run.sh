@@ -191,8 +191,11 @@ start_vite() {
   step "Starting the Vite dev server on port $WEB_PORT"
   (
     cd frontend
+    # Bound to IPv4 explicitly: where "localhost" resolves to ::1 first (macOS
+    # with Node 17+), Vite listened on IPv6 only, the health check below never
+    # reached it, and `./run.sh dev` gave up after 30 s with the server running.
     VITE_API_PROXY="http://127.0.0.1:$API_PORT" \
-      npx vite --port "$WEB_PORT" --strictPort \
+      npx vite --host 127.0.0.1 --port "$WEB_PORT" --strictPort \
       > "$RUN_DIR/frontend.log" 2>&1 &
     echo $! > "$RUN_DIR/frontend.pid"
   )
