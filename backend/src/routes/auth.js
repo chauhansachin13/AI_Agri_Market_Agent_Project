@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { Router } from 'express';
 
+import { DEFAULT_ANSWER_LANGUAGE, isAnswerLanguage } from '../config/languages.js';
 import { asyncRoute } from '../middleware/errorHandler.js';
 import { requireAuth, signToken } from '../middleware/auth.js';
 import { createUser, findUserByPhone } from '../store/index.js';
@@ -40,7 +41,9 @@ authRouter.post(
       name: String(name).trim(),
       phone: String(phone),
       passwordHash: await bcrypt.hash(String(password), 10),
-      preferredLanguage: preferredLanguage === 'en' ? 'en' : 'hi',
+      preferredLanguage: isAnswerLanguage(preferredLanguage)
+        ? preferredLanguage
+        : DEFAULT_ANSWER_LANGUAGE,
       location: location || {},
       crops: Array.isArray(crops) ? crops : [],
     });

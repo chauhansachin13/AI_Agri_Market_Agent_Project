@@ -25,7 +25,7 @@ export function cropName(crop) {
   return hi && hi !== en ? `${en} · ${hi}` : en;
 }
 
-export function CropSelect({ catalog, value, onChange, id, required = false }) {
+export function CropSelect({ catalog, value, onChange, id, required = false, allLabel }) {
   const grouped = GROUPS.map(([key, title]) => [
     title,
     catalog.crops.filter((crop) => crop.group === key),
@@ -41,6 +41,7 @@ export function CropSelect({ catalog, value, onChange, id, required = false }) {
       required={required}
       onChange={(event) => onChange(event.target.value)}
     >
+      {allLabel && <option value="">{allLabel}</option>}
       {!known.has(value) && value && <option value={value}>{value}</option>}
       {grouped.map(([title, crops]) => (
         <optgroup key={title} label={title}>
@@ -60,9 +61,10 @@ export function CropSelect({ catalog, value, onChange, id, required = false }) {
   );
 }
 
-export function StateSelect({ catalog, value, onChange, id }) {
+export function StateSelect({ catalog, value, onChange, id, emptyLabel }) {
   return (
     <select id={id} className="field" value={value} onChange={(event) => onChange(event.target.value)}>
+      {emptyLabel && <option value="">{emptyLabel}</option>}
       {!catalog.states.some((state) => state.name === value) && value && (
         <option value={value}>{value}</option>
       )}
@@ -75,11 +77,19 @@ export function StateSelect({ catalog, value, onChange, id }) {
   );
 }
 
-export function DistrictSelect({ catalog, state, value, onChange, id, allowAll = true }) {
+export function DistrictSelect({
+  catalog,
+  state,
+  value,
+  onChange,
+  id,
+  allowAll = true,
+  emptyLabel = 'All districts · सभी जिले',
+}) {
   const districts = catalog.states.find((entry) => entry.name === state)?.districts || [];
   return (
     <select id={id} className="field" value={value} onChange={(event) => onChange(event.target.value)}>
-      {allowAll && <option value="">All districts · सभी जिले</option>}
+      {allowAll && <option value="">{emptyLabel}</option>}
       {value && !districts.includes(value) && <option value={value}>{value}</option>}
       {districts.map((district) => (
         <option key={district} value={district}>

@@ -7,6 +7,10 @@ import { fetchLanguages, parseQuery, runAgentQuery } from '../services/aiClient.
 
 export const queriesRouter = Router();
 
+function concreteLanguage(code) {
+  return code && code !== 'auto' ? code : null;
+}
+
 /**
  * Submit a farmer query.
  *
@@ -35,11 +39,13 @@ queriesRouter.post(
       ip_address: req.ip,
       session_id: sessionId || null,
       // An explicit 'auto' means the farmer asked for detection, so the stored
-      // profile preference must not quietly override it.
+      // profile preference must not quietly override it. A stored 'auto' is
+      // the same request, and is never forwarded: the AI service accepts only
+      // concrete language codes.
       language_override:
         languageOverride === 'auto'
           ? null
-          : languageOverride || req.user?.preferredLanguage || null,
+          : languageOverride || concreteLanguage(req.user?.preferredLanguage),
       // Personalisation is supplied per request and forwarded straight through;
       // the gateway does not store it, which is what keeps it local (§6.3).
       profile: personalisation

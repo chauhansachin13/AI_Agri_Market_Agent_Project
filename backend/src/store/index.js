@@ -10,6 +10,7 @@
 import crypto from 'node:crypto';
 
 import { isDatabaseConnected } from '../config/db.js';
+import { DEFAULT_ANSWER_LANGUAGE } from '../config/languages.js';
 import { Query } from '../models/Query.js';
 import { User } from '../models/User.js';
 
@@ -71,7 +72,7 @@ export async function createUser(data) {
   const user = {
     id: newId(),
     crops: [],
-    preferredLanguage: 'hi',
+    preferredLanguage: DEFAULT_ANSWER_LANGUAGE,
     location: {},
     createdAt: new Date(),
     ...data,

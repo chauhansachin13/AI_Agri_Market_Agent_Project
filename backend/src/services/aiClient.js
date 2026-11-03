@@ -39,9 +39,21 @@ function client() {
   return cached.instance;
 }
 
+/** A readable message from a FastAPI error body, whatever its shape. */
+function describeDetail(detail) {
+  if (Array.isArray(detail)) {
+    // Validation errors arrive as [{ loc, msg, type }, ...].
+    return detail
+      .map((item) => (item?.loc ? `${item.loc.slice(1).join('.')}: ${item.msg}` : String(item)))
+      .join('; ');
+  }
+  if (detail && typeof detail === 'object') return JSON.stringify(detail);
+  return detail;
+}
+
 function wrapError(error, action) {
   const status = error.response?.status;
-  const detail = error.response?.data?.detail || error.message;
+  const detail = describeDetail(error.response?.data?.detail) || error.message;
   const wrapped = new Error(`AI service ${action} failed: ${detail}`);
   // A timeout or a downed AI service is a gateway problem, not the client's.
   wrapped.statusCode = status && status < 500 ? status : 502;

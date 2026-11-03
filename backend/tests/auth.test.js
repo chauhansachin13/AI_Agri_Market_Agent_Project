@@ -56,11 +56,13 @@ describe('POST /api/auth/register', () => {
     assert.equal(status, 409);
   });
 
-  test('defaults the preferred language to Hindi', async () => {
+  test('defaults the preferred language to auto-detection', async () => {
+    // A Hindi default answered Tamil and Marathi farmers in Hindi until they
+    // found the setting; 'auto' answers in the language of each question.
     const body = { ...validFarmer };
     delete body.preferredLanguage;
     const { data } = await api('/api/auth/register', { method: 'POST', body });
-    assert.equal(data.user.preferredLanguage, 'hi');
+    assert.equal(data.user.preferredLanguage, 'auto');
   });
 });
 

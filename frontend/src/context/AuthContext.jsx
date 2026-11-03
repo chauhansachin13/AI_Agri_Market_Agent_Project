@@ -22,7 +22,10 @@ export function AuthProvider({ children }) {
   // 'auto' means: let the service detect the language of the question. A fixed
   // default would answer a Marathi speaker in Hindi just because they never
   // opened the picker.
-  const [language, setLanguageState] = useState(() => storedLanguage() || 'auto');
+  // The language picked explicitly on this device, if any. Kept as state rather
+  // than read from storage on render: choosing "Auto" must re-render even when
+  // the profile's preference was what the menu showed.
+  const [chosenLanguage, setChosenLanguage] = useState(() => storedLanguage());
 
   // Restore the session on first mount. A stored token may have expired while
   // the tab was closed, so it is validated against the server, not trusted.
@@ -51,7 +54,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const setLanguage = useCallback((code) => {
-    setLanguageState(code);
+    setChosenLanguage(code);
     try {
       localStorage.setItem(LANGUAGE_KEY, code);
     } catch {
@@ -78,11 +81,16 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
-  const updateProfile = useCallback(async (updates) => {
-    const { user: profile } = await api.updateProfile(updates);
-    setUser(profile);
-    return profile;
-  }, []);
+  const updateProfile = useCallback(
+    async (updates) => {
+      const { user: profile } = await api.updateProfile(updates);
+      setUser(profile);
+      // Saving a language on the profile is itself an explicit choice.
+      if (updates.preferredLanguage) setLanguage(updates.preferredLanguage);
+      return profile;
+    },
+    [setLanguage],
+  );
 
   const value = useMemo(
     () => ({
@@ -90,14 +98,14 @@ export function AuthProvider({ children }) {
       loading,
       isAuthenticated: Boolean(user),
       // An explicit pick always wins over the saved profile preference.
-      language: storedLanguage() || user?.preferredLanguage || language,
+      language: chosenLanguage || user?.preferredLanguage || 'auto',
       setLanguage,
       signIn,
       signUp,
       signOut,
       updateProfile,
     }),
-    [user, loading, language, setLanguage, signIn, signUp, signOut, updateProfile],
+    [user, loading, chosenLanguage, setLanguage, signIn, signUp, signOut, updateProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

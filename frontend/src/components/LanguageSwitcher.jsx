@@ -18,7 +18,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 
 export const AUTO = 'auto';
 
-const FALLBACK = [
+export const LANGUAGE_OPTIONS = [
   { code: 'hi', name: 'हिंदी', english_name: 'Hindi' },
   { code: 'en', name: 'English', english_name: 'English' },
   { code: 'bho', name: 'भोजपुरी', english_name: 'Bhojpuri' },
@@ -30,7 +30,7 @@ const FALLBACK = [
 
 export default function LanguageSwitcher({ compact = false }) {
   const { language, setLanguage } = useAuth();
-  const [languages, setLanguages] = useState(FALLBACK);
+  const [languages, setLanguages] = useState(LANGUAGE_OPTIONS);
 
   useEffect(() => {
     let cancelled = false;

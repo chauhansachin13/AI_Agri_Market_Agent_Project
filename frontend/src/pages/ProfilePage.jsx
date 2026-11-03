@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react';
 
+import { LANGUAGE_OPTIONS } from '../components/LanguageSwitcher.jsx';
+import { DistrictSelect, StateSelect } from '../components/Pickers.jsx';
+import useCatalog from '../hooks/useCatalog.js';
 import * as api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export default function ProfilePage() {
   const { user, updateProfile } = useAuth();
+  const catalog = useCatalog();
   const [form, setForm] = useState({
     name: user?.name || '',
-    preferredLanguage: user?.preferredLanguage || 'hi',
+    preferredLanguage: user?.preferredLanguage || 'auto',
     state: user?.location?.state || '',
     district: user?.location?.district || '',
     pincode: user?.location?.pincode || '',
@@ -89,19 +93,41 @@ export default function ProfilePage() {
               value={form.preferredLanguage}
               onChange={update('preferredLanguage')}
             >
-              <option value="hi">हिंदी</option>
-              <option value="en">English</option>
+              <option value="auto">अपने आप पहचानें · Same as my question</option>
+              {LANGUAGE_OPTIONS.map((option) => (
+                <option key={option.code} value={option.code}>
+                  {option.name}
+                  {option.english_name !== option.name ? ` · ${option.english_name}` : ''}
+                </option>
+              ))}
             </select>
           </label>
 
           <div className="grid grid-cols-2 gap-3">
             <label className="block text-sm">
-              <span className="label">State</span>
-              <input className="field" value={form.state} onChange={update('state')} />
+              <span className="label">State · राज्य</span>
+              <StateSelect
+                catalog={catalog}
+                value={form.state}
+                emptyLabel="Choose · चुनें"
+                onChange={(state) => {
+                  setForm({ ...form, state, district: '' });
+                  setSaved(false);
+                }}
+              />
             </label>
             <label className="block text-sm">
-              <span className="label">District</span>
-              <input className="field" value={form.district} onChange={update('district')} />
+              <span className="label">District · जिला</span>
+              <DistrictSelect
+                catalog={catalog}
+                state={form.state}
+                value={form.district}
+                emptyLabel="Choose · चुनें"
+                onChange={(district) => {
+                  setForm({ ...form, district });
+                  setSaved(false);
+                }}
+              />
             </label>
           </div>
 

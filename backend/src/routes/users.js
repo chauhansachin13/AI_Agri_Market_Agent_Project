@@ -1,5 +1,6 @@
 import { Router } from 'express';
 
+import { ANSWER_LANGUAGES, isAnswerLanguage } from '../config/languages.js';
 import { asyncRoute } from '../middleware/errorHandler.js';
 import { requireAuth } from '../middleware/auth.js';
 import { updateUser } from '../store/index.js';
@@ -21,8 +22,10 @@ usersRouter.patch(
     const updates = {};
     if (name !== undefined) updates.name = String(name).trim();
     if (preferredLanguage !== undefined) {
-      if (!['hi', 'en'].includes(preferredLanguage)) {
-        return res.status(400).json({ error: 'preferredLanguage must be "hi" or "en"' });
+      if (!isAnswerLanguage(preferredLanguage)) {
+        return res
+          .status(400)
+          .json({ error: `preferredLanguage must be one of ${ANSWER_LANGUAGES.join(', ')}` });
       }
       updates.preferredLanguage = preferredLanguage;
     }

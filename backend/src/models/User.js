@@ -1,5 +1,7 @@
 import mongoose from 'mongoose';
 
+import { ANSWER_LANGUAGES, DEFAULT_ANSWER_LANGUAGE } from '../config/languages.js';
+
 /**
  * Farmer profile (Section 3.3).
  *
@@ -17,7 +19,11 @@ const userSchema = new mongoose.Schema(
       match: [/^[6-9]\d{9}$/, 'Phone must be a 10-digit Indian mobile number'],
     },
     passwordHash: { type: String, required: true, select: false },
-    preferredLanguage: { type: String, enum: ['hi', 'en'], default: 'hi' },
+    preferredLanguage: {
+      type: String,
+      enum: ANSWER_LANGUAGES,
+      default: DEFAULT_ANSWER_LANGUAGE,
+    },
     location: {
       state: { type: String, trim: true },
       district: { type: String, trim: true },
