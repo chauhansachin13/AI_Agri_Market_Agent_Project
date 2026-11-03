@@ -276,14 +276,16 @@ run_tests() {
   step "AI service tests"
   (cd ai-service && "$VENV/bin/python" -m pytest tests/ -q)
 
+  # Built before the backend tests, not after: the gateway serves this build,
+  # and the tests covering that skip themselves when it is missing.
+  step "Frontend build"
+  (cd frontend && npm run build --silent)
+
   step "Backend tests"
   (cd backend && npm test --silent)
 
   step "Frontend tests"
   (cd frontend && npx vitest run)
-
-  step "Frontend build"
-  (cd frontend && npm run build --silent)
 
   echo
   printf '%s  All suites passed.%s\n\n' "$BOLD$GREEN" "$OFF"

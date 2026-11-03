@@ -40,9 +40,6 @@ jobs:
   backend:
     name: Backend (node:test)
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -50,8 +47,19 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: backend/package-lock.json
+
+      # The gateway serves the built SPA, and the tests covering that are
+      # skipped when no build is present. Without this step they skipped in
+      # every CI run -- the tests protecting single-port serving never
+      # actually ran.
+      - name: Build the frontend so the SPA-serving tests can run
+        run: npm ci && npm run build
+        working-directory: frontend
+
       - run: npm ci
+        working-directory: backend
       - run: npm test
+        working-directory: backend
 
   frontend:
     name: Frontend (vitest + build)

@@ -19,6 +19,16 @@ after(async () => {
 
 const built = findFrontendBuild();
 
+// These tests skip themselves without a build, which is reasonable locally and
+// dangerous in CI: they skipped in every CI run for weeks while appearing to
+// pass. In CI a missing build is a broken pipeline, not a reason to skip.
+if (process.env.CI && !built) {
+  throw new Error(
+    'No frontend build found. CI must build the frontend before the backend ' +
+      'tests, or the SPA-serving tests silently skip.',
+  );
+}
+
 describe('serving the single-page app', () => {
   test('API routes are never shadowed by the SPA fallback', async () => {
     // The fallback returns index.html for unknown GETs. If it were mounted
