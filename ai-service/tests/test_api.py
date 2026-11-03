@@ -42,11 +42,21 @@ def test_response_carries_both_languages(orchestrator):
 
 
 def test_price_query_returns_live_records_and_a_best_mandi(orchestrator):
+    """The best mandi is the best *net* realisation from the farmer's district."""
+    from app.personalize.transport import distance_between, transport_cost
+
     response = orchestrator.run(QueryRequest(query="wheat price in Patna"))
     assert response.live_mandi_prices
     assert response.best_mandi
-    top = max(r.modal_price for r in response.live_mandi_prices)
-    assert response.live_mandi_prices[0].modal_price == top
+
+    def net(record):
+        return record.modal_price - transport_cost(
+            distance_between(("Bihar", "Patna"), (record.state, record.district))
+        )
+
+    best = response.live_mandi_prices[0]
+    assert net(best) == max(net(r) for r in response.live_mandi_prices)
+    assert response.best_mandi == f"{best.market}, {best.district}"
 
 
 def test_buyer_query_returns_buyer_contacts(orchestrator):

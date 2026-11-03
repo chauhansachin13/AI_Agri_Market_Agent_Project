@@ -73,8 +73,9 @@ def _normalise(raw: dict) -> PriceRecord | None:
     minimum = _parse_float(pick("min_price", "Min_Price", "min_x0020_price"), modal)
     maximum = _parse_float(pick("max_price", "Max_Price", "max_x0020_price"), modal)
 
+    state = pick("state", "State")
     return PriceRecord(
-        state=pick("state", "State"),
+        state=_FROM_AGMARKNET_STATE.get(state, state),
         district=pick("district", "District"),
         market=market,
         commodity=commodity,
@@ -86,6 +87,18 @@ def _normalise(raw: dict) -> PriceRecord | None:
         modal_price=modal,
         source="agmarknet",
     )
+
+
+# The Agmarknet feed spells a few states its own way. Requests use its
+# spelling, and records are mapped back so every downstream comparison sees the
+# gazetteer's names.
+_AGMARKNET_STATE_NAMES: dict[str, str] = {
+    "Chhattisgarh": "Chattisgarh",
+    "Uttarakhand": "Uttrakhand",
+    "Delhi": "NCT of Delhi",
+    "Puducherry": "Pondicherry",
+}
+_FROM_AGMARKNET_STATE = {feed: ours for ours, feed in _AGMARKNET_STATE_NAMES.items()}
 
 
 def _request_live(
@@ -106,7 +119,7 @@ def _request_live(
     if commodity:
         params["filters[commodity]"] = commodity
     if state:
-        params["filters[state]"] = state
+        params["filters[state]"] = _AGMARKNET_STATE_NAMES.get(state, state)
     if district:
         params["filters[district]"] = district
 

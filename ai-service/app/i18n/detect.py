@@ -27,21 +27,71 @@ _TAMIL = re.compile(r"[஀-௿]")
 _LATIN = re.compile(r"[A-Za-z]")
 
 # Romanised Indic that carries no native script but is clearly not English.
-ROMANISED_MARKERS: dict[str, tuple[str, ...]] = {
-    "hi": (
-        "kya", "kitna", "bhav", "bhaav", "kaun", "kharid", "bech", "chahiye",
-        "hai", "mera", "mere",
-        # Postpositions and common nouns. Without these, "Bhagalpur mein onion
-        # ka rate" and "phool gobhi ka daam" were both classified as English.
-        "mein", "me", "ka", "ki", "ke", "daam", "mandi", "kisan", "aaj",
-        "phool", "gobhi", "mirch", "sarson", "makka",
-    ),
-    "bho": ("ba", "bate", "ketna", "kawan", "raua", "hamni"),
-    "mai": ("achi", "achhi", "katek", "ahaan", "hamar"),
-    "mr": ("aahe", "ahe", "kiti", "kasa", "mala", "pahije", "kanda", "cha bhav", "sanga"),
-    "bn": ("koto", "dam", "ache", "amar", "kinche"),
-    "ta": ("evvalavu", "vilai", "enna", "yaar"),
+# Weights: 2 for words no English query contains (bhav, daam), 1 for ordinary
+# Hindi function words, 0.5 for words Indian English uses too ("mandi").
+ROMANISED_MARKERS: dict[str, dict[str, float]] = {
+    "hi": {
+        **dict.fromkeys((
+            "kya", "kitna", "kitne", "kaun", "kharid", "kharidne", "bech", "bechu", "bechne",
+            "chahiye", "hai", "hain", "mera", "mere", "meri",
+            # Postpositions and common nouns. Without these, "Bhagalpur mein onion
+            # ka rate" and "phool gobhi ka daam" were both classified as English.
+            "mein", "me", "ka", "ki", "ke", "se", "ko", "par", "pe", "kisan", "aaj", "kal",
+            "phool", "gobhi", "ya", "aur", "kab", "kyu", "kyun", "kaise", "kahan", "kaha",
+            "abhi", "sahi", "koi", "bhai", "batao", "bataye", "bataiye", "wala", "wale",
+            "wali", "ruku", "rukun", "karu", "karun", "tak", "raha", "rahi", "rahe", "hoga",
+            "hogi", "milega", "agle", "pichle", "hafte", "mahine", "saal", "rupaye", "kilo",
+        ), 1.0),
+        **dict.fromkeys(("bhav", "bhaw", "bhaav", "bhao", "daam", "kimat", "keemat"), 2.0),
+        "mandi": 0.5,
+    },
+    "bho": dict.fromkeys(("ba", "bate", "ketna", "kawan", "raua", "hamni", "hamar"), 1.0),
+    "mai": dict.fromkeys(("achi", "achhi", "katek", "ahaan", "hamar", "chhathi"), 1.0),
+    "mr": {
+        **dict.fromkeys(("aahe", "ahe", "kiti", "kasa", "mala", "pahije", "kanda",
+                         "cha bhav", "sanga", "kay", "kandyala", "kandyacha", "kuthe",
+                         "vikayla", "thambu", "viku"), 1.0),
+        **dict.fromkeys(("la", "cha", "chi", "che"), 0.5),
+    },
+    "bn": {
+        **dict.fromkeys(("dam", "ache", "amar", "kinche", "aloor", "kobe", "kemon"), 1.0),
+        # "koto" (how much) has no Hindi reading; "dam" folds onto Hindi "daam".
+        "koto": 2.0,
+    },
+    "ta": dict.fromkeys(("evvalavu", "vilai", "enna", "yaar", "thakkali", "vengayam",
+                         "urulai", "inru", "indru"), 1.0),
 }
+
+# Hindi crop names typed in Latin are evidence of Hindi too; the ones Indian
+# English also uses ("bajra", "jowar", "paddy") count for less.
+_DUAL_USE_CROPS = frozenset({
+    "bajra", "jowar", "ragi", "arhar", "tur", "moong", "urad", "chana", "jeera", "dhania",
+    "methi", "palak", "bhindi", "supari", "copra", "khopra", "kambu", "mung", "urd",
+})
+
+
+def _romanised_weights() -> dict[str, dict[str, float]]:
+    """Marker weights folded with the matcher's spelling rules, built once."""
+    global _ROMANISED_FOLDED
+    if _ROMANISED_FOLDED is None:
+        from ..nlp.crops import romanised_forms
+        from ..nlp.textnorm import normalise
+
+        folded: dict[str, dict[str, float]] = {}
+        for code, markers in ROMANISED_MARKERS.items():
+            folded[code] = {normalise(marker): weight for marker, weight in markers.items()}
+        claimed = {m for code, markers in folded.items() if code != "hi" for m in markers}
+        for form in romanised_forms():
+            key = normalise(form)
+            if " " in form or key in claimed:
+                continue  # "aloor" is Bengali, "kanda" Marathi
+            weight = 0.5 if form in _DUAL_USE_CROPS else 1.0
+            folded["hi"].setdefault(key, weight)
+        _ROMANISED_FOLDED = folded
+    return _ROMANISED_FOLDED
+
+
+_ROMANISED_FOLDED: dict[str, dict[str, float]] | None = None
 
 
 def script_of(text: str) -> str:
@@ -69,29 +119,74 @@ def script_ratio(text: str, script: str) -> float:
     return len(pattern.findall(text)) / total if total else 0.0
 
 
+def _folded_markers(code: str) -> tuple[tuple[str, int], ...]:
+    """A language's markers, lightly folded, with the score each earns.
+
+    Only case, punctuation and digits are folded. The spelling folding the
+    entity matchers use would erase exactly what tells the languages apart:
+    Hindi बेचूँ and Maithili बेचू differ only in the nasal sign.
+    """
+    cached = _FOLDED_MARKERS.get(code)
+    if cached is None:
+        from ..nlp.textnorm import light_normalise
+
+        cached = tuple(
+            (light_normalise(marker), 2 if len(marker) > 3 else 1)
+            for marker in LANGUAGES[code].markers
+        )
+        _FOLDED_MARKERS[code] = cached
+    return cached
+
+
+_FOLDED_MARKERS: dict[str, tuple[tuple[str, int], ...]] = {}
+
+
+def _maithili_genitives(tokens: list[str]) -> int:
+    """Maithili marks the genitive by fusing -क onto the noun: आलूक, धानक.
+
+    Counted only when what precedes the -क is a crop or place the lexicon
+    knows, which is what keeps ordinary Hindi words ending in क out.
+    """
+    from ..nlp.vocab import crop_matcher, place_matcher
+
+    hits = 0
+    for token in tokens:
+        if len(token) >= 3 and token.endswith("क"):
+            stem = token[:-1]
+            for matcher in (crop_matcher(), place_matcher()):
+                if any(m.start == 0 and m.end == len(stem) for m in matcher.find(stem, folded=True)):
+                    hits += 1
+                    break
+    return hits
+
+
 def _marker_scores(text: str, codes: tuple[str, ...]) -> dict[str, int]:
-    """Count diagnostic markers per candidate language."""
-    padded = f" {text.lower()} "
+    """Count diagnostic markers per candidate language.
+
+    Markers are matched as whole words, on spelling-folded text: "मला" (Marathi
+    "to me") inside "शिमला" is not Marathi, and "हमार" inside "हमारा" is not
+    Bhojpuri.
+    """
+    from ..nlp.textnorm import light_normalise, normalise
+
+    padded = f" {light_normalise(text)} "
+    tokens = normalise(text).split()
     scores: dict[str, int] = {}
     for code in codes:
         spec = LANGUAGES[code]
         hits = 0
-        for marker in spec.markers:
-            needle = marker.lower()
-            # Devanagari has no ASCII word boundary, so containment is checked
-            # with explicit spacing for short markers to avoid false positives
-            # ("बा" inside "बाजार" must not count as Bhojpuri).
-            if len(needle) <= 2 and not needle.isascii():
-                if f" {needle} " in padded or padded.endswith(f" {needle} "):
-                    hits += 2
-            elif needle in padded:
-                hits += 2 if len(needle) > 3 else 1
+        for marker, score in _folded_markers(code):
+            if marker and f" {marker} " in padded:
+                hits += score
 
         # Morphological signals count as strongly as a diagnostic word: an
         # inflection is at least as reliable an indicator as a lexical item.
         for pattern in spec.marker_patterns:
             if re.search(pattern, text):
                 hits += 2
+
+        if code == "mai":
+            hits += 2 * _maithili_genitives(tokens)
 
         scores[code] = hits
     return scores
@@ -128,10 +223,12 @@ def detect_language(text: str) -> str:
         return "hi"
 
     # Latin script from here.
-    lowered = f" {text.lower()} "
+    from ..nlp.textnorm import normalise
+
+    padded = f" {normalise(text)} "
     romanised = {
-        code: sum(1 for marker in markers if f" {marker} " in lowered)
-        for code, markers in ROMANISED_MARKERS.items()
+        code: sum(weight for marker, weight in markers.items() if f" {marker} " in padded)
+        for code, markers in _romanised_weights().items()
     }
     best_romanised = max(romanised, key=lambda code: romanised[code])
     if romanised[best_romanised] >= 2:

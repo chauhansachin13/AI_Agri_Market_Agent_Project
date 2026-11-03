@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import dataclass, field
+from datetime import date
 
 from ..config import get_settings
 from .embeddings import cosine_similarity, get_encoder
@@ -45,6 +46,13 @@ class Document:
         return f"[{source}{': ' + label if label else ''}] {self.text}"
 
 
+def _as_date(value: str) -> date:
+    try:
+        return date.fromisoformat(value[:10])
+    except ValueError:
+        return date.min
+
+
 @dataclass
 class SearchHit:
     document: Document
@@ -59,6 +67,11 @@ class VectorStore:
         self._vectors: list[list[float]] = []
         self._faiss_index = None
         self._encoder = get_encoder()
+        self._histories: set[tuple[str, str]] = set()
+        # Document indices per commodity, and those about no single crop, so a
+        # crop-anchored search scores only the documents it could return.
+        self._by_commodity: dict[str, list[int]] = {}
+        self._general: list[int] = []
 
     # --- construction -------------------------------------------------------
 
@@ -66,6 +79,12 @@ class VectorStore:
         if not documents:
             return
         vectors = self._encoder.encode([d.text for d in documents])
+        for offset, document in enumerate(documents, start=len(self._documents)):
+            commodity = document.metadata.get("commodity")
+            if commodity:
+                self._by_commodity.setdefault(commodity, []).append(offset)
+            else:
+                self._general.append(offset)
         self._documents.extend(documents)
         self._vectors.extend(vectors)
         self._faiss_index = None  # invalidate; rebuilt lazily on next search
@@ -86,40 +105,144 @@ class VectorStore:
 
     # --- retrieval ----------------------------------------------------------
 
-    def search(self, query: str, k: int | None = None) -> list[SearchHit]:
-        """Return the k most semantically similar documents."""
-        if not self._documents:
-            return []
-
-        k = k or get_settings().rag_top_k
-        k = min(k, len(self._documents))
+    def _dense_scores(self, query: str, pool: int) -> list[tuple[float, int]]:
+        """(cosine, document index) for the ``pool`` nearest documents."""
         query_vector = self._encoder.encode_one(query)
 
         if self._faiss_index is None:
             self._faiss_index = self._build_faiss()
 
         if self._faiss_index is not None:  # pragma: no cover - optional dependency
+            import faiss  # type: ignore
             import numpy as np
 
             probe = np.asarray([query_vector], dtype="float32")
-            import faiss  # type: ignore
-
             faiss.normalize_L2(probe)
-            scores, indices = self._faiss_index.search(probe, k)
-            return [
-                SearchHit(document=self._documents[idx], score=float(score))
-                for score, idx in zip(scores[0], indices[0])
-                if idx >= 0
-            ]
+            scores, indices = self._faiss_index.search(probe, pool)
+            return [(float(score), int(idx)) for score, idx in zip(scores[0], indices[0]) if idx >= 0]
 
-        ranked = sorted(
+        return sorted(
             (
                 (cosine_similarity(query_vector, vector), index)
                 for index, vector in enumerate(self._vectors)
             ),
             reverse=True,
+        )[:pool]
+
+    def search(
+        self,
+        query: str,
+        k: int | None = None,
+        *,
+        commodity: str | None = None,
+        state: str | None = None,
+        district: str | None = None,
+        intent: str | None = None,
+    ) -> list[SearchHit]:
+        """The k most useful documents for a query about one crop and place.
+
+        Dense similarity alone ranks by surface overlap, which for a short
+        farmer question means "mentions Patna" beats "is about onions". When
+        the parser has resolved the crop and place, retrieval therefore:
+
+        1. drops passages about a *different* crop — they are not neutral
+           padding but evidence about the wrong market;
+        2. boosts price records from the asked district (then state), the
+           most recent first, and the crop's seasonal note when the question
+           is about direction or timing;
+        3. keeps the result mixed — at most three price records, one seasonal
+           note, the rest general market notes — so five near-identical daily
+           records cannot crowd out the context that explains them.
+
+        Without a crop or place it is plain dense retrieval, as before.
+        """
+        if not self._documents:
+            return []
+
+        k = min(k or get_settings().rag_top_k, len(self._documents))
+        if not (commodity or state or district):
+            return [
+                SearchHit(document=self._documents[i], score=score)
+                for score, i in self._dense_scores(query, k)
+            ]
+
+        if commodity:
+            query_vector = self._encoder.encode_one(query)
+            pool = self._general + self._by_commodity.get(commodity, [])
+            candidates = [(cosine_similarity(query_vector, self._vectors[i]), i) for i in pool]
+        else:
+            candidates = self._dense_scores(query, len(self._documents))
+        newest: dict[tuple, str] = {}
+        for _, index in candidates:
+            meta = self._documents[index].metadata
+            if meta.get("type") == "price_record":
+                key = (meta.get("commodity"), meta.get("district"))
+                if meta.get("arrival_date", "") > newest.get(key, ""):
+                    newest[key] = meta.get("arrival_date", "")
+
+        ranked: list[tuple[float, int]] = []
+        for score, index in candidates:
+            meta = self._documents[index].metadata
+            kind = meta.get("type")
+            doc_crop = meta.get("commodity")
+            if commodity and doc_crop and doc_crop != commodity:
+                continue
+            boost = 0.0
+            if kind == "price_record":
+                if district and meta.get("district") == district:
+                    boost += 0.20
+                elif state and meta.get("state") == state:
+                    boost += 0.10
+                elif state or district:
+                    boost -= 0.10  # another state's mandi is weak evidence here
+                latest = newest.get((doc_crop, meta.get("district")))
+                if latest and meta.get("arrival_date"):
+                    age = (_as_date(latest) - _as_date(meta["arrival_date"])).days
+                    boost += 0.05 * max(0.0, 1.0 - age / 30.0)
+            elif kind == "seasonal_summary" and commodity:
+                boost += 0.30 if intent in ("trend_analysis", "sell_advice") else 0.15
+            ranked.append((score + boost, index))
+        ranked.sort(reverse=True)
+
+        quotas = {"price_record": 3, "seasonal_summary": 1}
+        taken: dict[str, int] = {}
+        hits: list[SearchHit] = []
+        for score, index in ranked:
+            kind = self._documents[index].metadata.get("type", "")
+            if taken.get(kind, 0) >= quotas.get(kind, k):
+                continue
+            taken[kind] = taken.get(kind, 0) + 1
+            hits.append(SearchHit(document=self._documents[index], score=score))
+            if len(hits) == k:
+                break
+        return hits
+
+    def ensure_history(self, commodity: str, state: str | None, district: str) -> int:
+        """Index a crop's recent price history for a district the corpus lacks.
+
+        The default corpus covers a handful of districts. A question about
+        Nashik onions should be answered from Nashik's history, so the first
+        query for a (crop, district) pair indexes its last 30 days. Returns
+        the number of documents added.
+        """
+        key = (commodity, district)
+        if key in self._histories:
+            return 0
+        self._histories.add(key)
+        if any(
+            self._documents[i].metadata.get("district") == district
+            for i in self._by_commodity.get(commodity, [])
+        ):
+            return 0
+        from ..data import agmarknet_gov
+        from .corpus import DEFAULT_HISTORY_DAYS, price_documents
+
+        records = agmarknet_gov.fetch_price_history(
+            commodity=commodity, state=state, district=district, days=DEFAULT_HISTORY_DAYS
         )
-        return [SearchHit(document=self._documents[i], score=score) for score, i in ranked[:k]]
+        documents = price_documents(records)
+        self.add(documents)
+        return len(documents)
 
     # --- persistence --------------------------------------------------------
 

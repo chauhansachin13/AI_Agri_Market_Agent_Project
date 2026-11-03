@@ -15,26 +15,14 @@ import hashlib
 import math
 from datetime import date, timedelta
 
+from ..nlp.crops import CROPS
 from ..nlp.lexicon import STATE_DISTRICTS
 from ..schemas import PriceRecord
 
-# Typical modal price in INR per quintal, and the annual seasonal swing.
+# Typical modal price in INR per quintal, and the annual seasonal swing, for
+# every commodity in the crop table.
 CROP_BASELINES: dict[str, tuple[float, float]] = {
-    "Tomato": (1850.0, 0.42),
-    "Onion": (2100.0, 0.35),
-    "Wheat": (2350.0, 0.09),
-    "Potato": (1250.0, 0.30),
-    "Rice": (2180.0, 0.11),
-    "Lentil (Masur)(Whole)": (6100.0, 0.14),
-    "Maize": (2050.0, 0.13),
-    "Mustard": (5450.0, 0.16),
-    "Bengal Gram (Gram)(Whole)": (5300.0, 0.15),
-    "Sugarcane": (340.0, 0.06),
-    "Cauliflower": (1450.0, 0.38),
-    "Brinjal": (1550.0, 0.33),
-    "Garlic": (7800.0, 0.45),
-    "Green Chilli": (3900.0, 0.40),
-    "Soyabean": (4600.0, 0.18),
+    crop.commodity: crop.baseline for crop in CROPS
 }
 
 DEFAULT_BASELINE = (2000.0, 0.20)
@@ -56,6 +44,26 @@ MARKETS: dict[str, list[str]] = {
     "Amritsar": ["Amritsar", "Majitha", "Rayya"],
     "Jaipur": ["Jaipur (Muhana)", "Chomu", "Bassi"],
     "Karnal": ["Karnal", "Gharaunda", "Nilokheri"],
+    # The country's reference markets, under their real yard names.
+    "Nashik": ["Lasalgaon", "Pimpalgaon Baswant", "Nashik"],
+    "Mehsana": ["Unjha", "Visnagar", "Mehsana"],
+    "Rajkot": ["Rajkot", "Gondal", "Jasdan"],
+    "Delhi": ["Azadpur", "Okhla", "Narela"],
+    "Chennai": ["Koyambedu"],
+    "Coimbatore": ["Pollachi", "Coimbatore", "Mettupalayam"],
+    "Erode": ["Erode", "Gobichettipalayam"],
+    "Kolar": ["Kolar", "Mulbagal", "Bangarpet"],
+    "Chittoor": ["Madanapalle", "Punganur", "Palamaner"],
+    "Guntur": ["Guntur"],
+    "Sangli": ["Sangli", "Tasgaon"],
+    "Latur": ["Latur", "Udgir"],
+    "Solapur": ["Solapur", "Barshi", "Pandharpur"],
+    "Pune": ["Pune", "Baramati"],
+    "Hooghly": ["Sheoraphuli", "Arambagh", "Tarakeswar"],
+    "Purba Bardhaman": ["Bardhaman", "Kalna", "Katwa"],
+    "Hyderabad": ["Bowenpally", "Gaddiannaram"],
+    "Mandsaur": ["Mandsaur"],
+    "Kota": ["Kota", "Ramganj Mandi"],
 }
 
 DEFAULT_MARKETS = ["Main Mandi", "Sub Yard", "Regulated Market"]

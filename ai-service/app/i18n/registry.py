@@ -6,9 +6,10 @@ interface in formal Hindi alone excludes them.
 
 Each language carries everything the pipeline needs to serve it end to end —
 the script it is written in, the dialect markers that separate it from its
-Devanagari neighbours, crop names as farmers actually say them, intent trigger
-words, and answer templates. Adding an eighth language means adding one entry
-here; no other module changes.
+Devanagari neighbours, intent trigger words, and answer templates. Crop names
+come from the commodity table (`app.nlp.crops`), which holds every crop's name
+in every language in one row. Adding an eighth language means adding one
+entry here and one column there.
 
 Bhojpuri, Maithili, Marathi and Hindi all use Devanagari, so script detection
 alone cannot separate them. That is what `markers` is for: high-frequency
@@ -18,6 +19,8 @@ function words that are diagnostic of one language and rare in the others.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+
+from ..nlp.crops import labels_for
 
 # Unicode block boundaries for the scripts in scope.
 SCRIPT_RANGES: dict[str, tuple[str, str]] = {
@@ -42,10 +45,6 @@ class LanguageSpec:
     # missing them means a Bhojpuri farmer is silently answered in Hindi.
     marker_patterns: tuple[str, ...] = ()
     crop_names: dict[str, str] = field(default_factory=dict)
-    # Irregular stems that suffix-stripping cannot reach. Marathi गहू (wheat)
-    # becomes गव्हाचे in the oblique — the stem alternates rather than taking a
-    # suffix, so the inflected form has to be listed outright.
-    extra_crop_forms: dict[str, tuple[str, ...]] = field(default_factory=dict)
     intent_triggers: dict[str, tuple[str, ...]] = field(default_factory=dict)
     templates: dict[str, str] = field(default_factory=dict)
     # Set when the language has no dedicated answer templates and must borrow
@@ -108,13 +107,7 @@ HINDI = LanguageSpec(
     script="devanagari",
     speech_tag="hi-IN",
     markers=("है", "क्या", "कितना", "मुझे", "मेरा", "कौन", "चाहिए", "रहा"),
-    crop_names={
-        "Tomato": "टमाटर", "Onion": "प्याज", "Wheat": "गेहूं", "Potato": "आलू",
-        "Rice": "चावल", "Lentil (Masur)(Whole)": "मसूर", "Maize": "मक्का",
-        "Mustard": "सरसों", "Bengal Gram (Gram)(Whole)": "चना", "Sugarcane": "गन्ना",
-        "Cauliflower": "फूल गोभी", "Brinjal": "बैंगन", "Garlic": "लहसुन",
-        "Green Chilli": "हरी मिर्च", "Soyabean": "सोयाबीन",
-    },
+    crop_names=labels_for("hi"),
     intent_triggers={
         "price_query": ("भाव", "रेट", "कीमत", "दाम", "मूल्य"),
         "buyer_search": ("खरीद", "खरीदार", "व्यापारी", "कौन खरीद"),
@@ -160,7 +153,9 @@ BHOJPURI = LanguageSpec(
     # "बा"/"बाटे" (is), "रउआ" (you), "केतना" (how much) are the classic
     # Bhojpuri copula and pronouns; none of them occur in standard Hindi.
     speech_tag="hi-IN",
-    markers=("बा", "बाटे", "बाड़", "रउआ", "केतना", "कवन", "हमनी", "देब", "करीं", "बानी"),
+    markers=("बा", "बाटे", "बाड़", "रउआ", "केतना", "कवन", "हमनी", "देब", "करीं", "बानी",
+             "हमार", "हमरा", "तोहार", "रउरा", "होई", "जाई", "चलत", "भइल", "गइल", "कइसे",
+             "काहे", "नइखे", "बिया"),
     # The -ईं imperative (बेचीं, रुकीं, बताईं) and the -त बा progressive, both
     # absent from standard Hindi. `\b` is unreliable straight after a Devanagari
     # combining mark, so the word end is asserted explicitly. The negative
@@ -168,14 +163,11 @@ BHOJPURI = LanguageSpec(
     # The imperative ending is spelled with either the matra (बेचीं, रुकीं)
     # or the independent vowel (बताईं, आईं); matching only the first missed
     # a whole class of ordinary Bhojpuri requests.
-    marker_patterns=(r"(?<!ह)[ीई]ं(?=[\s?।,.]|$)", r"त\s+ब[ाइ]"),
-    crop_names={
-        "Tomato": "टमाटर", "Onion": "पियाज", "Wheat": "गेहूँ", "Potato": "आलू",
-        "Rice": "चाउर", "Lentil (Masur)(Whole)": "मसूर", "Maize": "मकई",
-        "Mustard": "सरसों", "Bengal Gram (Gram)(Whole)": "चना", "Sugarcane": "ऊख",
-        "Cauliflower": "फूल गोभी", "Brinjal": "भंटा", "Garlic": "लहसुन",
-        "Green Chilli": "हरियर मिरचाई", "Soyabean": "सोयाबीन",
-    },
+    # बाड़ / बाड़न / बाड़े are forms of the Bhojpuri copula, which whole-word
+    # marker matching would otherwise only see in the bare form.
+    marker_patterns=(r"(?<!ह)[ीई]ं(?=[\s?।,.]|$)", r"त\s+ब[ाइ]",
+                     r"(?:^|\s)बाड़(?:न|े|ी|ू)?(?=[\s?,.।!]|$)"),
+    crop_names=labels_for("bho"),
     intent_triggers={
         "price_query": ("भाव", "रेट", "दाम", "केतना"),
         "buyer_search": ("खरीद", "कीनत", "बेपारी", "कवन कीन"),
@@ -225,15 +217,11 @@ MAITHILI = LanguageSpec(
         # because common Hindi words end the same way — खराब, जवाब, मतलब —
         # and a broad pattern would misread ordinary Hindi as Maithili.
         "बेचब", "रुकब", "करब", "देब", "कहब", "लेब", "रखब", "बुझब", "जायब", "आयब",
+        # The honorific copula and the -ू subjunctive (बेचू, रुकू).
+        "छथि", "छै", "छी", "बेचू", "रुकू", "कतय", "कियो", "किनत",
     ),
     marker_patterns=(r"\S+ैत\s+अछि", r"\bक[ऽ]\s",),
-    crop_names={
-        "Tomato": "टमाटर", "Onion": "प्याज", "Wheat": "गहूम", "Potato": "आलू",
-        "Rice": "चाउर", "Lentil (Masur)(Whole)": "मसूर", "Maize": "मकै",
-        "Mustard": "सरिसो", "Bengal Gram (Gram)(Whole)": "चना", "Sugarcane": "ऊख",
-        "Cauliflower": "फूलगोभी", "Brinjal": "भाँटा", "Garlic": "लहसुन",
-        "Green Chilli": "हरिअर मरिचाइ", "Soyabean": "सोयाबीन",
-    },
+    crop_names=labels_for("mai"),
     intent_triggers={
         "price_query": ("भाव", "रेट", "दाम", "कतेक"),
         "buyer_search": ("किनैत", "खरीद", "बेपारी"),
@@ -282,20 +270,24 @@ MARATHI = LanguageSpec(
         # Marathi questions; "आहे" alone misses "किंमत सांगा" and "भाव वाढला का".
         "सांगा", "किंमत", "करावी", "वाढला", "घसरला", "मागील", "आता", "मी",
         "विकू", "थांबू", "विक्री", "खरेदी", "चा भाव", "ची किंमत", "कुठे",
+        "काय", "कोण", "झाले", "झाला", "झाली", "मिळतो", "मिळतोय", "मिळेल", "घेतो",
+        "घेतात", "करतो", "विकायचा", "ठेवू", "साठवून", "चालू", "कधी", "वाढणार",
+        "पडले", "विकावा", "थांबावे",
     ),
-    crop_names={
-        "Tomato": "टोमॅटो", "Onion": "कांदा", "Wheat": "गहू", "Potato": "बटाटा",
-        "Rice": "तांदूळ", "Lentil (Masur)(Whole)": "मसूर", "Maize": "मका",
-        "Mustard": "मोहरी", "Bengal Gram (Gram)(Whole)": "हरभरा", "Sugarcane": "ऊस",
-        "Cauliflower": "फुलकोबी", "Brinjal": "वांगे", "Garlic": "लसूण",
-        "Green Chilli": "हिरवी मिरची", "Soyabean": "सोयाबीन",
-    },
-    extra_crop_forms={
-        "Wheat": ("गव्ह", "गव्हा"),      # गहू -> गव्हाचे
-        "Rice": ("तांदळा",),             # तांदूळ -> तांदळाचा
-        "Brinjal": ("वांग",),
-        "Garlic": ("लसणा",),
-    },
+    # Case endings fused to the noun, which Hindi does not have: the genitive
+    # -चा/-ची/-चे (कांद्याचा, डाळिंबाचा), the dative plural -ांना (द्राक्षांना),
+    # the locative -्यात/-ात (पुण्यात, नागपुरात) and a fused -मध्ये. The letter
+    # ळ is everyday Marathi and almost absent from Hindi.
+    marker_patterns=(
+        # At least two letters before the ending, so Hindi नीचे, ऊंचे and बेचे
+        # (one letter plus a vowel sign) are not read as Marathi genitives.
+        r"\S{2,}[ािीुूेैोौंन]च(?:ा|ी|े|्या)(?=[\s?,.।!]|$)",
+        r"ांना(?=[\s?,.।!]|$)",
+        r"(?:्या|ुरा)त(?=[\s?,.।!]|$)",
+        r"\S+मध्ये(?=[\s?,.।!]|$)",
+        r"ळ",
+    ),
+    crop_names=labels_for("mr"),
     intent_triggers={
         "price_query": ("भाव", "दर", "किंमत", "किती"),
         "buyer_search": ("खरेदी", "खरेदीदार", "व्यापारी", "कोण घेत"),
@@ -342,13 +334,7 @@ BENGALI = LanguageSpec(
     script="bengali",
     speech_tag="bn-IN",
     markers=("কত", "কি", "আছে", "আমার", "কে", "উচিত", "দাম"),
-    crop_names={
-        "Tomato": "টমেটো", "Onion": "পেঁয়াজ", "Wheat": "গম", "Potato": "আলু",
-        "Rice": "চাল", "Lentil (Masur)(Whole)": "মসুর", "Maize": "ভুট্টা",
-        "Mustard": "সরিষা", "Bengal Gram (Gram)(Whole)": "ছোলা", "Sugarcane": "আখ",
-        "Cauliflower": "ফুলকপি", "Brinjal": "বেগুন", "Garlic": "রসুন",
-        "Green Chilli": "কাঁচা লঙ্কা", "Soyabean": "সয়াবিন",
-    },
+    crop_names=labels_for("bn"),
     intent_triggers={
         "price_query": ("দাম", "দর", "মূল্য", "কত"),
         "buyer_search": ("ক্রেতা", "কিনছে", "ব্যবসায়ী"),
@@ -392,13 +378,7 @@ TAMIL = LanguageSpec(
     script="tamil",
     speech_tag="ta-IN",
     markers=("என்ன", "எவ்வளவு", "விலை", "நான்", "யார்", "வேண்டும்"),
-    crop_names={
-        "Tomato": "தக்காளி", "Onion": "வெங்காயம்", "Wheat": "கோதுமை", "Potato": "உருளைக்கிழங்கு",
-        "Rice": "அரிசி", "Lentil (Masur)(Whole)": "மைசூர் பருப்பு", "Maize": "மக்காச்சோளம்",
-        "Mustard": "கடுகு", "Bengal Gram (Gram)(Whole)": "கொண்டைக்கடலை", "Sugarcane": "கரும்பு",
-        "Cauliflower": "காலிஃபிளவர்", "Brinjal": "கத்தரிக்காய்", "Garlic": "பூண்டு",
-        "Green Chilli": "பச்சை மிளகாய்", "Soyabean": "சோயாபீன்",
-    },
+    crop_names=labels_for("ta"),
     intent_triggers={
         "price_query": ("விலை", "ரேட்", "எவ்வளவு"),
         "buyer_search": ("வாங்குபவர்", "வாங்குகிறார்", "வியாபாரி"),

@@ -143,6 +143,28 @@ def languages() -> dict:
     }
 
 
+@app.get("/catalog", tags=["system"])
+def catalog() -> dict:
+    """Every crop and place the parser knows, for the frontend pickers."""
+    from .nlp.crops import CROPS
+    from .nlp.lexicon import PLACE_NAMES, STATE_DISTRICTS
+
+    return {
+        "crops": [
+            {"commodity": crop.commodity, "group": crop.group, "labels": crop.labels}
+            for crop in sorted(CROPS, key=lambda c: (c.group, c.labels["en"]))
+        ],
+        "states": [
+            {
+                "name": state,
+                "labels": PLACE_NAMES.get(state, {}),
+                "districts": sorted(districts),
+            }
+            for state, districts in sorted(STATE_DISTRICTS.items())
+        ],
+    }
+
+
 @app.get("/mandi/forecast", response_model=PriceForecast, tags=["data"])
 def mandi_forecast(
     crop: str,

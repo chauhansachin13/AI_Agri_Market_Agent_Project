@@ -22,7 +22,12 @@ from ..nlp import pipeline as nlp_pipeline
 from ..nlp.intents import classify_intent, is_ambiguous
 from ..nlp.language import response_language
 from ..personalize.profile import FarmerProfile, Personalisation, personalise
-from ..personalize.transport import NetRealisation, net_realisations
+from ..personalize.transport import (
+    NetRealisation,
+    distance_between,
+    net_realisations,
+    transport_cost,
+)
 from ..nlp.lexicon import CROP_HINDI_LABEL
 from ..schemas import (
     BuyerRecord,
@@ -216,7 +221,22 @@ class MandiIntelligenceAgent:
                 seen.add(key)
                 deduped.append(record)
 
-        context.prices = sorted(deduped, key=lambda r: r.modal_price, reverse=True)
+        # Best first — by what the farmer would take home when we know where
+        # they are. Ranked on sticker price, a mandi in the next state that pays
+        # Rs 7 more was headlined as "the best rate near you" although the trip
+        # costs Rs 60 a quintal; with the district known, transport is charged.
+        location = context.nlp.location
+        if location.state and location.district:
+            origin = (location.state, location.district)
+            cost = {
+                (r.state, r.district): transport_cost(distance_between(origin, (r.state, r.district)))
+                for r in deduped
+            }
+            context.prices = sorted(
+                deduped, key=lambda r: r.modal_price - cost[(r.state, r.district)], reverse=True
+            )
+        else:
+            context.prices = sorted(deduped, key=lambda r: r.modal_price, reverse=True)
         context.price_source = result.source
         context.degraded = context.degraded or result.degraded
         context.observe(self.name, result.as_observation())
@@ -279,7 +299,8 @@ class ContextRetrievalAgent:
 
     def run(self, context: AgentContext) -> AgentContext:
         result: ToolResult = vector_tool.TOOL(
-            query=context.query, crop=context.nlp.crop, location=context.location_label
+            query=context.query, crop=context.nlp.crop, location=context.location_label,
+            intent=context.nlp.intent,
         )
         if result.ok:
             context.retrieved_context = result.data["citations"]

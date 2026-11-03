@@ -8,10 +8,26 @@ never able to do is say where they are going; that is this tool's job.
 
 from __future__ import annotations
 
+from datetime import date
+
 from ..data import agmarknet_gov
 from ..forecast.models import select_forecaster
+from ..schemas import PriceRecord
 from ..tools.prediction_tool import _daily_modal_series
 from .base import Tool, ToolResult
+
+
+def series_start_day(records: list[PriceRecord]) -> int:
+    """Day of the year the series starts on, which the seasonal features need.
+
+    Without it the model counts days from the start of whatever window it was
+    given, so its "annual" season sat at an arbitrary phase.
+    """
+    dates = sorted(r.arrival_date for r in records if r.arrival_date)
+    try:
+        return date.fromisoformat(dates[0][:10]).timetuple().tm_yday if dates else 0
+    except ValueError:
+        return 0
 
 
 def forecast_price(
@@ -40,7 +56,9 @@ def forecast_price(
         )
 
     forecaster = select_forecaster(prefer_neural=prefer_neural)
-    forecast = forecaster.fit_predict(series, horizon=horizon)
+    forecast = forecaster.fit_predict(
+        series, horizon=horizon, start_day_index=series_start_day(history)
+    )
 
     last = series[-1]
     final = forecast.points[-1]

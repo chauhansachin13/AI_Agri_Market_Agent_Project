@@ -193,14 +193,33 @@ def test_location_agent_accepts_gps_coordinates():
 
 
 # --- mandi agent ------------------------------------------------------------
-def test_mandi_agent_deduplicates_and_sorts_by_price():
+def test_mandi_agent_deduplicates_and_ranks_by_what_the_farmer_takes_home():
+    """With the farmer's district known, mandis rank net of transport.
+
+    Ranked on sticker price, a mandi a state away that paid Rs 7 more was
+    headlined as the best rate although the trip costs about Rs 60 a quintal.
+    """
+    from app.personalize.transport import distance_between, transport_cost
+
     context = IntentDetectionAgent().run("wheat price in Patna")
+    LocationResolutionAgent().run(context)
+    MandiIntelligenceAgent().run(context)
+    origin = ("Bihar", "Patna")
+    nets = [
+        r.modal_price - transport_cost(distance_between(origin, (r.state, r.district)))
+        for r in context.prices
+    ]
+    assert nets == sorted(nets, reverse=True)
+    keys = [(r.market, r.commodity, r.arrival_date) for r in context.prices]
+    assert len(keys) == len(set(keys))
+
+
+def test_mandi_agent_ranks_by_sticker_price_when_the_district_is_unknown():
+    context = IntentDetectionAgent().run("wheat price")
     LocationResolutionAgent().run(context)
     MandiIntelligenceAgent().run(context)
     prices = [r.modal_price for r in context.prices]
     assert prices == sorted(prices, reverse=True)
-    keys = [(r.market, r.commodity, r.arrival_date) for r in context.prices]
-    assert len(keys) == len(set(keys))
 
 
 def test_mandi_agent_marks_the_context_degraded_offline():

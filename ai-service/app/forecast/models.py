@@ -1,7 +1,10 @@
 """Trained price forecasters (Section 6.3, "Advanced Price Forecasting").
 
-Three models behind one interface:
+Four models behind one interface:
 
+* ``TunedRidgeForecaster`` — the default. Ridge autoregression whose penalty
+  is chosen on the series' own recent past, with split-conformal prediction
+  intervals calibrated on the same validation windows.
 * ``RidgeARForecaster`` — regularised autoregression over lag and seasonal
   features. Pure Python, always available, and genuinely *fitted* to the
   crop-location history rather than smoothing it.
@@ -193,6 +196,21 @@ class RidgeARForecaster(Forecaster):
         naive_level = sum(train[-7:]) / len(train[-7:])
         return mape(predicted), mape([naive_level] * len(test))
 
+    def point_forecast(
+        self, series: list[float], horizon: int, start_day_index: int = 0
+    ) -> list[float] | None:
+        """Point forecasts only — no intervals, no backtest."""
+        fitted = self._fit(series, start_day_index) if len(series) >= MIN_TRAINING_POINTS else None
+        if fitted is None:
+            return None
+        coefficients, data = fitted
+        usable_lags = tuple(lag for lag in self.lags if lag < len(series))
+        scaled_history = [(v - data.mean) / data.scale for v in series]
+        predicted = self._roll_forward(
+            coefficients, scaled_history, horizon, start_day_index + len(series), usable_lags
+        )
+        return [p * data.scale + data.mean for p in predicted]
+
     # -- interface ----------------------------------------------------------
     def fit_predict(self, series: list[float], horizon: int, start_day_index: int = 0) -> Forecast:
         if len(series) < MIN_TRAINING_POINTS:
@@ -244,6 +262,96 @@ class RidgeARForecaster(Forecaster):
             confidence=_confidence_from_backtest(mape, baseline_mape, len(series)),
         )
         forecast._last_observed = series[-1]
+        return forecast
+
+
+# --------------------------------------------------------------------------- #
+# Ridge with a validated penalty and conformal intervals
+# --------------------------------------------------------------------------- #
+class TunedRidgeForecaster(RidgeARForecaster):
+    """Ridge autoregression with its penalty chosen on the series' own past.
+
+    One penalty does not suit every series: what steadies a volatile tomato
+    series over-smooths a slow-moving wheat one. For each candidate penalty
+    the model is refitted on the history before each of the last ``folds``
+    week-long windows and scored on that window, and the best one is used. No
+    data after the forecast origin is involved, so the choice is honest model
+    selection rather than tuning to an evaluation.
+
+    The same validation windows set the prediction interval: the 95th
+    percentile of the horizon-scaled validation errors, with the finite-sample
+    correction of split-conformal prediction. The residual-based interval it
+    replaces covered 98% of outcomes on the reference series when it claimed
+    95% — honest, but wider than it needed to be.
+    """
+
+    name = "ridge-ar"
+    PENALTIES = (0.1, 0.3, 1.0, 3.0)
+    WINDOW = 7
+
+    def __init__(self, folds: int = 4, conformal_folds: int = 8, lags: tuple[int, ...] = DEFAULT_LAGS):
+        super().__init__(penalty=1.0, lags=lags)
+        self.folds = folds
+        self.conformal_folds = conformal_folds
+
+    def _windows(self, series: list[float], count: int):
+        for fold in range(1, count + 1):
+            origin = len(series) - fold * self.WINDOW
+            if origin < MIN_TRAINING_POINTS + 2:
+                return
+            yield series[:origin], series[origin:origin + self.WINDOW]
+
+    def _validation_errors(
+        self, model: RidgeARForecaster, series: list[float], start_day_index: int, count: int
+    ) -> list[tuple[int, float]]:
+        """(steps ahead, signed error) for every validation day."""
+        errors: list[tuple[int, float]] = []
+        for train, actual in self._windows(series, count):
+            predicted = model.point_forecast(train, len(actual), start_day_index)
+            if predicted is None:
+                predicted = [train[-1]] * len(actual)
+            errors += [(step + 1, p - a) for step, (p, a) in enumerate(zip(predicted, actual))]
+        return errors
+
+    def choose_penalty(self, series: list[float], start_day_index: int = 0) -> float:
+        best: tuple[float, float] | None = None
+        for penalty in self.PENALTIES:
+            errors = self._validation_errors(
+                RidgeARForecaster(penalty=penalty, lags=self.lags), series, start_day_index,
+                self.folds,
+            )
+            if not errors:
+                return self.penalty
+            mae = sum(abs(e) for _, e in errors) / len(errors)
+            if best is None or mae < best[0]:
+                best = (mae, penalty)
+        return best[1] if best else self.penalty
+
+    def fit_predict(self, series: list[float], horizon: int, start_day_index: int = 0) -> Forecast:
+        if len(series) < MIN_TRAINING_POINTS:
+            return super().fit_predict(series, horizon, start_day_index)
+
+        penalty = self.choose_penalty(series, start_day_index)
+        model = RidgeARForecaster(penalty=penalty, lags=self.lags)
+        forecast = model.fit_predict(series, horizon, start_day_index)
+
+        scaled = sorted(
+            abs(error) / math.sqrt(step)
+            for step, error in self._validation_errors(
+                model, series, start_day_index, self.conformal_folds
+            )
+        )
+        if len(scaled) >= 20:
+            rank = min(len(scaled) - 1, math.ceil((len(scaled) + 1) * 0.95) - 1)
+            half_width = scaled[rank]
+            for point in forecast.points:
+                spread = half_width * math.sqrt(point.horizon)
+                point.lower = round(point.value - spread, 2)
+                point.upper = round(point.value + spread, 2)
+            forecast.notes.append(
+                f"penalty {penalty:g} chosen on {self.folds} validation weeks; "
+                f"interval calibrated on {len(scaled)} validation days"
+            )
         return forecast
 
 
@@ -388,4 +496,4 @@ def select_forecaster(prefer_neural: bool = True) -> Forecaster:
     """Best forecaster available in this environment."""
     if prefer_neural and LSTMForecaster.available():  # pragma: no cover
         return LSTMForecaster()
-    return RidgeARForecaster()
+    return TunedRidgeForecaster()

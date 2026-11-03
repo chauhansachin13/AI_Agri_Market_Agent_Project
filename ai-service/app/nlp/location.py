@@ -6,66 +6,170 @@ The resolution hierarchy from the report is applied strictly in order:
 
 Each strategy reports the confidence it earned, so downstream agents can tell
 a district named outright by the farmer from one inferred off an IP block.
+
+Text extraction reads the all-India gazetteer (`gazetteer`) in every script,
+with spelling-tolerant keys, inflected forms (नाशिकमध्ये, কলকাতায়, சேலத்தில்),
+renamed places and market towns. Names that are also ordinary words — गया is
+the district and the past tense of "go" — only count when a place context
+supports them, so "टमाटर सस्ता क्यों हो गया" is not a question about Gaya.
 """
 
 from __future__ import annotations
 
 import math
 import re
+from dataclasses import dataclass
 
 from ..schemas import GeoPoint, LocationContext
-from .lexicon import (
-    DISTRICT_CENTROIDS,
-    PINCODE_PREFIXES,
-    PLACE_ALIASES,
-    STATE_DISTRICTS,
-    all_districts,
-)
+from . import gazetteer
+from .lexicon import DISTRICT_CENTROIDS, PINCODE_PREFIXES, STATE_DISTRICTS, pincode_state
+from .textnorm import Match, mask, normalise
+from .vocab import PlaceRef, crop_matcher, place_matcher
 
-_PINCODE_PATTERN = re.compile(r"\b([1-9]\d{5})\b")
+_PINCODE_PATTERN = re.compile(r"(?<!\d)([1-9]\d{5})(?!\d)")
 _EARTH_RADIUS_KM = 6371.0
 
+_STATE_CODE_PATTERN = re.compile(
+    r"(?<![A-Za-z&.])("
+    + "|".join(re.escape(code) for code in sorted(gazetteer.STATE_CODES, key=len, reverse=True))
+    + r")(?![A-Za-z&])"
+)
 
-def _boundary_contains(haystack: str, needle: str) -> bool:
-    idx = haystack.find(needle)
-    if idx == -1:
+# What may surround an ambiguous name for it to be read as a place.
+_AFTER_CONTEXT = frozenset(normalise(w) for w in (
+    "में", "मे", "मंडी", "मण्डी", "जिला", "जिले", "जिल्हा", "जिल्ह्यात", "मध्ये", "से", "शहर",
+    "बाजार", "के", "पास", "mein", "me", "mandi", "district", "jila", "jile", "city",
+    "market", "se", "ke", "town", "apmc", "yard",
+))
+# "cabbage price Hassan", "dhaniya ka bhav kota": a place named right after a
+# price word, the usual shape of a terse query.
+_BEFORE_CONTEXT = frozenset(normalise(w) for w in (
+    "in", "at", "near", "from", "around", "to", "price", "prices", "rate", "rates", "bhav",
+    "mandi", "market",
+))
+# A verb right before the name makes it a verb form: हो गया, चला गया, badh gaya.
+_VERB_BEFORE = frozenset(normalise(w) for w in (
+    "हो", "चला", "चल", "आ", "बढ़", "घट", "गिर", "रह", "ले", "दे", "कर", "बिक", "मिल",
+    "निकल", "पहुंच", "सो", "भाग", "उतर", "चढ़", "लुढ़क", "टूट", "ho", "chala", "aa", "badh",
+    "ghat", "gir", "reh", "rah", "le", "de", "kar", "bik", "mil", "nikal",
+))
+
+
+@dataclass(frozen=True)
+class PlaceHit:
+    start: int
+    end: int
+    refs: tuple[PlaceRef, ...]   # several when a name exists in two states
+    fuzzy: bool
+
+    @property
+    def districts(self) -> tuple[PlaceRef, ...]:
+        return tuple(ref for ref in self.refs if ref.district)
+
+
+def _has_place_context(norm: str, match: Match, states_named: set[str]) -> bool:
+    word = norm[match.start:match.end]
+    citation = normalise(match.entry.surface)
+    if match.entry.script != "latin" and len(word) > len(citation):
+        return True  # a case ending is fused on: সাগরে, गयाला
+    before = norm[:match.start].split()
+    after = norm[match.end:].split()
+    if before and before[-1] in _VERB_BEFORE:
         return False
-    before = haystack[idx - 1] if idx > 0 else " "
-    after_idx = idx + len(needle)
-    after = haystack[after_idx] if after_idx < len(haystack) else " "
-    return not (before.isalnum() and before.isascii()) and not (
-        after.isalnum() and after.isascii()
-    )
+    if after and after[0] in _AFTER_CONTEXT:
+        return True
+    if before and before[-1] in _BEFORE_CONTEXT:
+        return True
+    return isinstance(match.value, PlaceRef) and match.value.state in states_named
+
+
+def place_hits(norm: str, raw: str | None = None) -> list[PlaceHit]:
+    """Place mentions in folded text, overlaps resolved, in text order.
+
+    ``raw`` is the text as typed, which the typo pass needs.
+    """
+    # A crop name may contain a place name — शिमला मिर्च is capsicum, மைசூர்
+    # பருப்பு is lentil — so multi-word crop names are blanked out first.
+    crop_phrases = [
+        (m.start, m.end) for m in crop_matcher().find(norm, folded=True) if " " in m.entry.key
+    ]
+    text = mask(norm, crop_phrases)
+    matches = place_matcher().find(text, folded=True, raw=raw)
+
+    states_named = {
+        m.value.state for m in matches
+        if isinstance(m.value, PlaceRef) and m.value.district is None
+        and m.entry.surface not in gazetteer.AMBIGUOUS
+    }
+    accepted = [
+        m for m in matches
+        if m.entry.surface not in gazetteer.AMBIGUOUS
+        or _has_place_context(text, m, states_named)
+    ]
+
+    groups: dict[tuple[int, int, bool], list[Match]] = {}
+    for m in accepted:
+        groups.setdefault((m.start, m.end, m.fuzzy), []).append(m)
+
+    chosen: list[PlaceHit] = []
+    for (start, end, fuzzy), members in sorted(
+        groups.items(),
+        key=lambda item: (item[0][2], -(item[0][1] - item[0][0]),
+                          min(m.fit(text) for m in item[1]),
+                          -max(len(m.entry.key) for m in item[1]), item[0][0]),
+    ):
+        # Within one span, keep only the readings that fit the word best.
+        best_fit = min(m.fit(text) for m in members)
+        members = [m for m in members if m.fit(text) == best_fit]
+        if any(not (end <= c.start or start >= c.end) for c in chosen):
+            continue
+        refs: list[PlaceRef] = []
+        for m in members:
+            if m.value not in refs:
+                refs.append(m.value)  # type: ignore[arg-type]
+        chosen.append(PlaceHit(start, end, tuple(refs), fuzzy))
+    return sorted(chosen, key=lambda hit: hit.start)
+
+
+def place_spans(norm: str, raw: str | None = None) -> list[tuple[int, int]]:
+    """Character spans of place mentions, for other extractors to ignore."""
+    return [(hit.start, hit.end) for hit in place_hits(norm, raw)]
+
+
+def _pick_district(hits: list[PlaceHit], states_named: set[str]) -> tuple[PlaceRef, bool] | None:
+    candidates = [(hit, ref) for hit in hits for ref in hit.districts]
+    if not candidates:
+        return None
+    for hit, ref in candidates:
+        if ref.state in states_named:
+            return ref, hit.fuzzy
+    hit = candidates[0][0]
+    preferred = gazetteer.PREFERRED_STATE.get(hit.districts[0].district or "")
+    for ref in hit.districts:
+        if ref.state == preferred:
+            return ref, hit.fuzzy
+    return hit.districts[0], hit.fuzzy
 
 
 def from_text(text: str) -> LocationContext | None:
     """Extract a state and/or district named directly in the query."""
-    lowered = text.lower()
-
-    # Devanagari aliases first — they are unambiguous when present.
-    for alias, canonical in PLACE_ALIASES.items():
-        if alias in text:
-            if canonical in STATE_DISTRICTS:
-                return LocationContext(
-                    state=canonical, resolved_by="text", confidence=0.85
-                )
-            for state, districts in STATE_DISTRICTS.items():
-                if canonical in districts:
-                    return LocationContext(
-                        state=state, district=canonical, resolved_by="text", confidence=0.95
-                    )
+    norm = normalise(text)
+    hits = place_hits(norm, raw=text)
+    coded = [gazetteer.STATE_CODES[code] for code in _STATE_CODE_PATTERN.findall(text)]
+    named_states = [ref.state for hit in hits for ref in hit.refs if ref.district is None]
+    states_named = set(named_states) | set(coded)
 
     # Districts before states: a district pins the location more tightly.
-    for state, district in all_districts():
-        if _boundary_contains(lowered, district.lower()):
-            return LocationContext(
-                state=state, district=district, resolved_by="text", confidence=0.95
-            )
+    picked = _pick_district(hits, states_named)
+    if picked is not None:
+        ref, fuzzy = picked
+        return LocationContext(
+            state=ref.state, district=ref.district, resolved_by="text",
+            confidence=0.8 if fuzzy else 0.95,
+        )
 
-    for state in STATE_DISTRICTS:
-        if _boundary_contains(lowered, state.lower()):
-            return LocationContext(state=state, resolved_by="text", confidence=0.85)
-
+    for state in [*named_states, *coded]:
+        return LocationContext(state=state, resolved_by="text", confidence=0.85)
     return None
 
 
@@ -73,21 +177,24 @@ def from_pincode(pincode: str | None) -> LocationContext | None:
     """Map a six-digit pincode onto its postal region."""
     if not pincode:
         return None
-    match = _PINCODE_PATTERN.search(str(pincode))
+    match = _PINCODE_PATTERN.search(normalise(str(pincode)))
     if not match:
         return None
     code = match.group(1)
     region = PINCODE_PREFIXES.get(code[:3])
-    if region is None:
-        return LocationContext(pincode=code, resolved_by="pincode", confidence=0.3)
-    state, district = region
-    return LocationContext(
-        state=state, district=district, pincode=code, resolved_by="pincode", confidence=0.9
-    )
+    if region is not None:
+        state, district = region
+        return LocationContext(
+            state=state, district=district, pincode=code, resolved_by="pincode", confidence=0.9
+        )
+    state = pincode_state(code)
+    if state is not None:
+        return LocationContext(state=state, pincode=code, resolved_by="pincode", confidence=0.6)
+    return LocationContext(pincode=code, resolved_by="pincode", confidence=0.3)
 
 
 def pincode_in_text(text: str) -> str | None:
-    match = _PINCODE_PATTERN.search(text)
+    match = _PINCODE_PATTERN.search(normalise(text))
     return match.group(1) if match else None
 
 
@@ -202,3 +309,9 @@ def nearest_districts(state: str, district: str, limit: int = 4) -> list[tuple[s
         key=lambda pair: pair[0],
     )
     return [key for _, key in ranked[:limit]]
+
+
+__all__ = [
+    "from_text", "from_pincode", "from_coordinates", "from_ip", "resolve", "pincode_in_text",
+    "haversine_km", "nearest_districts", "place_hits", "place_spans", "PlaceHit",
+]
