@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react';
+import { Component, Suspense, lazy } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 
 import Footer from './components/Footer.jsx';
@@ -9,13 +9,77 @@ import { useAuth } from './context/AuthContext.jsx';
 // The landing page loads eagerly; everything else is split out. The charting
 // library alone is a large share of the bundle, and a farmer on a rural
 // connection should not download it just to read the home page.
-const ChatPage = lazy(() => import('./pages/ChatPage.jsx'));
-const AlertsPage = lazy(() => import('./pages/AlertsPage.jsx'));
-const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
-const PricePage = lazy(() => import('./pages/PricePage.jsx'));
-const MarketplacePage = lazy(() => import('./pages/MarketplacePage.jsx'));
-const LoginPage = lazy(() => import('./pages/LoginPage.jsx'));
-const ProfilePage = lazy(() => import('./pages/ProfilePage.jsx'));
+//
+// A chunk can fail to load when the page was opened from an older build (a
+// redeploy replaced the hashed file) or the network dropped. One reload picks
+// up the current build; if that also fails, RouteErrorBoundary says so instead
+// of leaving a blank screen.
+const RELOAD_KEY = 'agri.chunkReload';
+
+function lazyRoute(load) {
+  return lazy(() =>
+    load()
+      .then((module) => {
+        try {
+          sessionStorage.removeItem(RELOAD_KEY);
+        } catch {
+          /* storage disabled: nothing to clear */
+        }
+        return module;
+      })
+      .catch((error) => {
+        let reloaded = true;
+        try {
+          reloaded = sessionStorage.getItem(RELOAD_KEY) === '1';
+          if (!reloaded) sessionStorage.setItem(RELOAD_KEY, '1');
+        } catch {
+          /* without storage, never auto-reload: it could loop */
+        }
+        if (!reloaded && navigator.onLine) {
+          window.location.reload();
+          return new Promise(() => {});
+        }
+        throw error;
+      }),
+  );
+}
+
+const ChatPage = lazyRoute(() => import('./pages/ChatPage.jsx'));
+const AlertsPage = lazyRoute(() => import('./pages/AlertsPage.jsx'));
+const Dashboard = lazyRoute(() => import('./pages/Dashboard.jsx'));
+const PricePage = lazyRoute(() => import('./pages/PricePage.jsx'));
+const MarketplacePage = lazyRoute(() => import('./pages/MarketplacePage.jsx'));
+const LoginPage = lazyRoute(() => import('./pages/LoginPage.jsx'));
+const ProfilePage = lazyRoute(() => import('./pages/ProfilePage.jsx'));
+const AccuracyPage = lazyRoute(() => import('./pages/AccuracyPage.jsx'));
+
+class RouteErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="mx-auto max-w-md px-6 py-20 text-center">
+        <p className="text-lg font-semibold">This page could not load.</p>
+        <p className="mt-1 text-sm opacity-70">पेज लोड नहीं हो सका। इंटरनेट जाँच कर फिर कोशिश करें।</p>
+        <button
+          type="button"
+          className="btn-primary mt-6"
+          onClick={() => window.location.reload()}
+        >
+          Try again · फिर कोशिश करें
+        </button>
+      </div>
+    );
+  }
+}
 
 const PageFallback = () => (
   <div className="p-12 text-center text-sm opacity-60">Loading… लोड हो रहा है…</div>
@@ -34,7 +98,8 @@ export default function App() {
     <div className="flex min-h-screen flex-col">
       <Navbar />
       <main className="flex-1">
-        <Suspense fallback={<PageFallback />}>
+        <RouteErrorBoundary>
+          <Suspense fallback={<PageFallback />}>
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/chat" element={<ChatPage />} />
@@ -42,6 +107,7 @@ export default function App() {
             <Route path="/prices" element={<PricePage />} />
             <Route path="/alerts" element={<AlertsPage />} />
             <Route path="/market" element={<MarketplacePage />} />
+            <Route path="/accuracy" element={<AccuracyPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route
               path="/profile"
@@ -53,7 +119,8 @@ export default function App() {
             />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </Suspense>
+          </Suspense>
+        </RouteErrorBoundary>
       </main>
       <Footer />
     </div>

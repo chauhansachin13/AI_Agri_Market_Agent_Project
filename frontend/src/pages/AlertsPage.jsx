@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { CropSelect } from '../components/Pickers.jsx';
+import useCatalog from '../hooks/useCatalog.js';
 import * as api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
-
-const CROPS = ['Tomato', 'Onion', 'Wheat', 'Potato', 'Rice', 'Maize', 'Mustard', 'Garlic'];
 
 const STATUS_CHIP = {
   active: 'chip-mandi',
@@ -18,6 +18,7 @@ const rupees = (value) =>
 
 export default function AlertsPage() {
   const { isAuthenticated, user } = useAuth();
+  const catalog = useCatalog();
   const [alerts, setAlerts] = useState([]);
   const [form, setForm] = useState({ crop: 'Wheat', targetPrice: '', direction: 'above' });
   const [status, setStatus] = useState('idle');
@@ -113,17 +114,11 @@ export default function AlertsPage() {
 
           <label className="mt-4 block">
             <span className="label">Crop · फसल</span>
-            <select
-              className="field"
+            <CropSelect
+              catalog={catalog}
               value={form.crop}
-              onChange={(e) => setForm({ ...form, crop: e.target.value })}
-            >
-              {CROPS.map((crop) => (
-                <option key={crop} value={crop}>
-                  {crop}
-                </option>
-              ))}
-            </select>
+              onChange={(crop) => setForm({ ...form, crop })}
+            />
           </label>
 
           <label className="mt-3 block">

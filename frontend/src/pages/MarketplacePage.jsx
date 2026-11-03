@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { CropSelect, cropName } from '../components/Pickers.jsx';
+import useCatalog from '../hooks/useCatalog.js';
 import * as api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
-
-const CROPS = ['Tomato', 'Onion', 'Wheat', 'Potato', 'Rice', 'Maize', 'Mustard'];
 
 const rupees = (value) =>
   `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(value || 0)}`;
@@ -68,6 +68,7 @@ function ListingCard({ listing, onSelect, index }) {
 
 export default function MarketplacePage() {
   const { user, isAuthenticated } = useAuth();
+  const catalog = useCatalog();
   const [listings, setListings] = useState([]);
   const [selected, setSelected] = useState(null);
   const [offers, setOffers] = useState([]);
@@ -181,15 +182,11 @@ export default function MarketplacePage() {
 
               <label className="block text-sm">
                 <span className="label">Crop · फसल</span>
-                <select
-                  className="field"
+                <CropSelect
+                  catalog={catalog}
                   value={form.crop}
-                  onChange={(e) => setForm({ ...form, crop: e.target.value })}
-                >
-                  {CROPS.map((option) => (
-                    <option key={option}>{option}</option>
-                  ))}
-                </select>
+                  onChange={(next) => setForm({ ...form, crop: next })}
+                />
               </label>
 
               <label className="mt-3 block text-sm">
@@ -247,8 +244,10 @@ export default function MarketplacePage() {
               <span className="label">Crop</span>
               <select className="field" value={crop} onChange={(e) => setCrop(e.target.value)}>
                 <option value="">All crops</option>
-                {CROPS.map((option) => (
-                  <option key={option}>{option}</option>
+                {catalog.crops.map((option) => (
+                  <option key={option.commodity} value={option.commodity}>
+                    {cropName(option)}
+                  </option>
                 ))}
               </select>
             </label>

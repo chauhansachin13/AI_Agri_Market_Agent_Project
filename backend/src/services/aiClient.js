@@ -141,3 +141,12 @@ export async function fetchLanguages() {
     throw wrapError(error, 'language lookup');
   }
 }
+
+export async function fetchCatalog() {
+  try {
+    const { data } = await client().get('/catalog');
+    return data;
+  } catch (error) {
+    throw wrapError(error, 'catalog lookup');
+  }
+}

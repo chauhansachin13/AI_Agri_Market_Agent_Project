@@ -54,6 +54,9 @@ export const parseQuery = (query) => client.post('/queries/parse', { query }).th
 export const queryHistory = (limit = 20) =>
   client.get('/queries/history', { params: { limit } }).then((r) => r.data);
 
+// --- catalog ----------------------------------------------------------------
+export const catalog = () => client.get('/catalog').then((r) => r.data);
+
 // --- market data ------------------------------------------------------------
 export const mandiPrices = (params) => client.get('/mandis', { params }).then((r) => r.data);
 export const mandiBuyers = (params) => client.get('/mandis/buyers', { params }).then((r) => r.data);

@@ -8,6 +8,7 @@ import { config } from './config/index.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 import { alertsRouter } from './routes/alerts.js';
 import { authRouter } from './routes/auth.js';
+import { catalogRouter } from './routes/catalog.js';
 import { mandisRouter } from './routes/mandis.js';
 import { pricesRouter } from './routes/prices.js';
 import { marketplaceRouter } from './routes/marketplace.js';
@@ -79,6 +80,7 @@ export function createApp() {
   });
 
   app.use('/api/auth', authRouter);
+  app.use('/api/catalog', catalogRouter);
   app.use('/api/alerts', alertsRouter);
   app.use('/api/queries', queriesRouter);
   app.use('/api/users', usersRouter);

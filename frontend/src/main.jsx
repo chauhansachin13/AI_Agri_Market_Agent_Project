@@ -16,6 +16,12 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
       /* offline support is an enhancement, not a requirement */
     });
   });
+} else if ('serviceWorker' in navigator) {
+  // A worker left behind by a production build on the same port would keep
+  // serving that build's cached shell over the dev server's modules.
+  navigator.serviceWorker.getRegistrations().then((registrations) => {
+    registrations.forEach((registration) => registration.unregister());
+  });
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(

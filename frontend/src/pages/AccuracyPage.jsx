@@ -1,0 +1,242 @@
+import report from '../data/accuracy.json';
+
+const percent = (value) => `${(value * 100).toFixed(value >= 0.995 || value === 0 ? 0 : 1)}%`;
+
+const NLP_FIELDS = [
+  ['query_accuracy', 'Whole question right', 'पूरा सवाल सही'],
+  ['crop_accuracy', 'Crop', 'फसल'],
+  ['location_accuracy', 'District / state', 'जिला / राज्य'],
+  ['intent_accuracy', 'What is being asked', 'सवाल का मकसद'],
+  ['language_accuracy', 'Language', 'भाषा'],
+];
+
+const RETRIEVAL_FIELDS = [
+  ['crop_precision', 'Passages about the asked crop'],
+  ['clean_rate', 'Answers with no wrong-crop evidence'],
+  ['seasonal_recall', "Crop's seasonal pattern found (trend and sell questions)"],
+  ['place_precision', 'Price history from the asked place'],
+];
+
+/** Two bars on one scale: before in grey, after in green. */
+function Comparison({ label, hint, before, after }) {
+  return (
+    <div className="py-2.5">
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <span className="font-medium">
+          {label}
+          {hint && (
+            <span lang="hi" className="muted ml-2 text-xs">
+              {hint}
+            </span>
+          )}
+        </span>
+        <span className="tabular-nums">
+          <span className="muted">{percent(before)}</span>
+          <span aria-hidden="true" className="muted mx-1.5">→</span>
+          <span className="font-semibold text-mandi-700 dark:text-mandi-400">{percent(after)}</span>
+        </span>
+      </div>
+      <div className="mt-1.5 space-y-1" aria-hidden="true">
+        <div className="h-1.5 rounded-full bg-soil-100 dark:bg-soil-800">
+          <div className="h-1.5 rounded-full bg-soil-400" style={{ width: `${before * 100}%` }} />
+        </div>
+        <div className="h-1.5 rounded-full bg-soil-100 dark:bg-soil-800">
+          <div className="h-1.5 rounded-full bg-mandi-500" style={{ width: `${after * 100}%` }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Legend({ before, after }) {
+  return (
+    <p className="muted flex flex-wrap gap-4 text-xs">
+      <span className="flex items-center gap-1.5">
+        <span className="inline-block h-2 w-4 rounded-full bg-soil-400" /> {before}
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span className="inline-block h-2 w-4 rounded-full bg-mandi-500" /> {after}
+      </span>
+    </p>
+  );
+}
+
+function Section({ eyebrow, title, hi, children }) {
+  return (
+    <section className="surface p-6 sm:p-8">
+      <p className="eyebrow">{eyebrow}</p>
+      <h2 className="mt-1 text-xl sm:text-2xl">{title}</h2>
+      {hi && (
+        <p lang="hi" className="muted text-sm">
+          {hi}
+        </p>
+      )}
+      <div className="mt-5">{children}</div>
+    </section>
+  );
+}
+
+export default function AccuracyPage() {
+  const { current, history } = report;
+  const unseen = history.first_unseen_runs?.holdout;
+  const original = history.original_parser?.holdout;
+  const coverage = current.coverage || {};
+  const forecast = current.forecast || {};
+  const forecastBefore = history.forecast_before || {};
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6 px-4 py-10">
+      <header>
+        <p className="eyebrow">Measured, not claimed</p>
+        <h1 className="mt-1 text-3xl font-bold sm:text-4xl">How accurate is it?</h1>
+        <p lang="hi" className="muted">
+          यह कितना सटीक है — और यह कैसे मापा गया
+        </p>
+        <p className="muted mt-4 max-w-2xl text-sm leading-relaxed">
+          A test set written alongside a parser only shows it handles what it was built for. So
+          the questions below were written the other way round — from how farmers ask, without
+          looking at the vocabulary — and the headline figure comes from a holdout set scored
+          once, before any fix was made against it.
+        </p>
+      </header>
+
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {[
+          [coverage.crops, 'Crops', 'फसलें'],
+          [coverage.districts, 'Districts', 'जिले'],
+          [coverage.states, 'States & UTs', 'राज्य'],
+          [coverage.pincode_prefixes, 'PIN regions', 'पिन क्षेत्र'],
+          [coverage.languages, 'Languages', 'भाषाएँ'],
+        ].map(([value, en, hi], index, all) => (
+          <div
+            key={en}
+            // An odd card out spans the row on phones instead of sitting alone.
+            className={`surface p-4 text-center ${
+              index === all.length - 1 && all.length % 2 ? 'col-span-2 sm:col-span-1' : ''
+            }`}
+          >
+            <dt className="sr-only">{en}</dt>
+            <dd>
+              <p className="text-gradient text-2xl font-bold">{value}</p>
+              <p className="text-sm font-medium">{en}</p>
+              <p lang="hi" className="muted text-xs">
+                {hi}
+              </p>
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      {unseen && original && (
+        <Section
+          eyebrow={`Unseen questions · ${unseen.n} queries in 7 languages`}
+          title="Understanding the question"
+          hi="सवाल समझना — नए, अनदेखे सवालों पर"
+        >
+          <Legend before="Original parser" after="This version, first run on the holdout" />
+          <div className="mt-2 divide-y">
+            {NLP_FIELDS.map(([key, label, hint]) => (
+              <Comparison
+                key={key}
+                label={label}
+                hint={hint}
+                before={original[key]}
+                after={unseen[key]}
+              />
+            ))}
+          </div>
+          <p className="muted mt-4 text-xs leading-relaxed">
+            Holdout v2, scored once before any fix was made against it. The misses include
+            crops and market towns deliberately left out of the vocabulary (mushroom, makhana,
+            Tiptur) so the figure shows real coverage limits. A blind development set of{' '}
+            {current.nlp?.challenge?.n} questions went from{' '}
+            {percent(history.original_parser.challenge.query_accuracy)} to{' '}
+            {percent(current.nlp.challenge.query_accuracy)}.
+          </p>
+        </Section>
+      )}
+
+      <Section
+        eyebrow="Retrieval (RAG)"
+        title="Is the evidence about your crop and your mandi?"
+        hi="क्या मिला संदर्भ आपकी फसल और आपकी मंडी का है?"
+      >
+        <Legend before="Plain similarity search" after="Crop-, place- and intent-aware retrieval" />
+        <div className="mt-2 divide-y">
+          {RETRIEVAL_FIELDS.map(([key, label]) => (
+            <Comparison
+              key={key}
+              label={label}
+              before={history.retrieval_before?.[key] ?? 0}
+              after={current.retrieval?.[key] ?? 0}
+            />
+          ))}
+        </div>
+      </Section>
+
+      <Section
+        eyebrow={`Forecasting · 600 forecasts, 12 monthly origins, 7 days ahead`}
+        title="Does the forecast beat just repeating today's price?"
+        hi="क्या अनुमान, आज के भाव को दोहराने से बेहतर है?"
+      >
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[
+            ['Naive (last week’s average)', forecast.baseline_mape, 'neutral'],
+            ['Ridge, as shipped', forecastBefore.mape, 'neutral'],
+            ['Ridge, tuned per series', forecast.mape, 'mandi'],
+          ].map(([label, value, tone]) => (
+            <div key={label} className="rounded-xl border p-4">
+              <p className="muted text-xs">{label}</p>
+              <p
+                className={`mt-1 text-2xl font-bold tabular-nums ${
+                  tone === 'mandi' ? 'text-mandi-700 dark:text-mandi-400' : ''
+                }`}
+              >
+                {value?.toFixed(2)}%
+              </p>
+              <p className="muted text-xs">mean absolute % error</p>
+            </div>
+          ))}
+        </div>
+        <ul className="muted mt-4 space-y-1.5 text-sm">
+          <li>
+            Beats the naive forecast on {percent(forecast.win_rate)} of individual forecasts and on
+            every one of the 50 crop–district series on average.
+          </li>
+          <li>
+            Its 95% price range held the actual price {percent(forecast.interval_coverage)} of the
+            time (the shipped model’s range was wider than needed:{' '}
+            {percent(forecastBefore.interval_coverage)}).
+          </li>
+          <li>
+            Measured on the bundled reference series, which are smoother than real mandi prices —
+            the comparison with the naive forecast is the meaningful number, not the absolute
+            error.
+          </li>
+        </ul>
+      </Section>
+
+      <Section
+        eyebrow="Grounding"
+        title="No invented prices"
+        hi="कोई मनगढ़ंत भाव नहीं"
+      >
+        <p className="text-sm">
+          <span className="text-gradient text-3xl font-bold">
+            {percent(current.grounding?.grounded_rate ?? 0)}
+          </span>
+          <span className="muted ml-2">
+            of rupee figures in answers trace to a record, the trend model, the forecast, or
+            arithmetic over them — and {current.grounding?.leaked ?? 0} unsupported figures
+            reached an answer.
+          </span>
+        </p>
+      </Section>
+
+      <p className="muted text-center text-xs">
+        Figures generated {current.generated} by <code>python -m eval.report</code>. Full method
+        and every caveat: <code>docs/ACCURACY.md</code>.
+      </p>
+    </div>
+  );
+}

@@ -1,0 +1,133 @@
+{
+  "current": {
+    "generated": "2026-11-03",
+    "coverage": {
+      "crops": 73,
+      "states": 32,
+      "districts": 555,
+      "pincode_prefixes": 369,
+      "languages": 7
+    },
+    "nlp": {
+      "dataset": {
+        "n": 124,
+        "query_accuracy": 1.0,
+        "intent_accuracy": 1.0,
+        "crop_accuracy": 1.0,
+        "language_accuracy": 1.0,
+        "location_accuracy": 1.0
+      },
+      "challenge": {
+        "n": 222,
+        "query_accuracy": 1.0,
+        "intent_accuracy": 1.0,
+        "crop_accuracy": 1.0,
+        "language_accuracy": 1.0,
+        "location_accuracy": 1.0
+      },
+      "holdout-v1": {
+        "n": 141,
+        "query_accuracy": 0.965,
+        "intent_accuracy": 1.0,
+        "crop_accuracy": 0.986,
+        "language_accuracy": 0.986,
+        "location_accuracy": 0.99
+      },
+      "holdout": {
+        "n": 100,
+        "query_accuracy": 0.88,
+        "intent_accuracy": 0.95,
+        "crop_accuracy": 0.97,
+        "language_accuracy": 0.98,
+        "location_accuracy": 0.97
+      }
+    },
+    "retrieval": {
+      "crop_precision": 1.0,
+      "clean_rate": 1.0,
+      "seasonal_recall": 1.0,
+      "place_precision": 1.0
+    },
+    "forecast": {
+      "mape": 0.919,
+      "baseline_mape": 2.036,
+      "skill": 1.0,
+      "win_rate": 0.825,
+      "interval_coverage": 0.967
+    },
+    "grounding": {
+      "grounded_rate": 1.0,
+      "leaked": 0.0
+    }
+  },
+  "history": {
+    "measured": "2026-11-03",
+    "original_parser": {
+      "note": "Commit a2d984c, before this work, scored with the same harness.",
+      "dataset": {
+        "n": 124,
+        "query_accuracy": 1.0,
+        "intent_accuracy": 1.0,
+        "crop_accuracy": 1.0,
+        "language_accuracy": 1.0,
+        "location_accuracy": 1.0
+      },
+      "challenge": {
+        "n": 222,
+        "query_accuracy": 0.216,
+        "intent_accuracy": 0.892,
+        "crop_accuracy": 0.509,
+        "language_accuracy": 0.914,
+        "location_accuracy": 0.179
+      },
+      "holdout-v1": {
+        "n": 141,
+        "query_accuracy": 0.099,
+        "intent_accuracy": 0.837,
+        "crop_accuracy": 0.426,
+        "language_accuracy": 0.901,
+        "location_accuracy": 0.079
+      },
+      "holdout": {
+        "n": 100,
+        "query_accuracy": 0.13,
+        "intent_accuracy": 0.78,
+        "crop_accuracy": 0.42,
+        "language_accuracy": 0.91,
+        "location_accuracy": 0.167
+      }
+    },
+    "first_unseen_runs": {
+      "note": "Each holdout scored once, untouched, before any fix was made against it.",
+      "holdout-v1": {
+        "n": 141,
+        "query_accuracy": 0.787,
+        "intent_accuracy": 0.908,
+        "crop_accuracy": 0.929,
+        "language_accuracy": 0.965,
+        "location_accuracy": 0.941
+      },
+      "holdout": {
+        "n": 100,
+        "query_accuracy": 0.85,
+        "intent_accuracy": 0.94,
+        "crop_accuracy": 0.97,
+        "language_accuracy": 0.97,
+        "location_accuracy": 0.955
+      }
+    },
+    "retrieval_before": {
+      "note": "Original retrieval on the challenge set, fed by the improved parser.",
+      "crop_precision": 0.349,
+      "clean_rate": 0.283,
+      "seasonal_recall": 0.222,
+      "place_precision": 0.058
+    },
+    "forecast_before": {
+      "note": "The shipped ridge model (fixed penalty, residual interval), same backtest.",
+      "mape": 0.96,
+      "win_rate": 0.822,
+      "interval_coverage": 0.984
+    }
+  }
+}

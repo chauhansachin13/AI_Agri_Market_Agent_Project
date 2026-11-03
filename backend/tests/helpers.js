@@ -3,6 +3,7 @@ import './setup-env.js';
 import express from 'express';
 
 import { createApp } from '../src/app.js';
+import { resetCatalog } from '../src/routes/catalog.js';
 import { invalidateCache } from '../src/services/mandiCache.js';
 import { resetMarketplace } from '../src/store/marketplace.js';
 import { resetAlertStore } from '../src/store/alerts.js';
@@ -156,6 +157,14 @@ export async function startStubAiService({ failWith } = {}) {
     });
   });
 
+  app.get('/catalog', (_req, res) => {
+    calls.push({ path: '/catalog' });
+    res.json({
+      crops: [{ commodity: 'Wheat', group: 'cereal', labels: { en: 'Wheat', hi: 'गेहूं' } }],
+      states: [{ name: 'Bihar', labels: { deva: 'बिहार' }, districts: ['Gaya', 'Patna'] }],
+    });
+  });
+
   app.get('/mandi/series', (req, res) => {
     calls.push({ path: '/mandi/series', query: req.query });
     res.json({
@@ -190,6 +199,7 @@ export function resetStore() {
   resetAlertStore();
   resetMarketplace();
   invalidateCache();
+  resetCatalog();
 }
 
 export async function api(path, { method = 'GET', body, token } = {}) {

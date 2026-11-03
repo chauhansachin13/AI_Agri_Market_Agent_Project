@@ -11,6 +11,7 @@ const LINKS = [
   { to: '/prices', label: 'Trends', hi: 'रुझान' },
   { to: '/market', label: 'Marketplace', hi: 'बाज़ार' },
   { to: '/alerts', label: 'Alerts', hi: 'अलर्ट' },
+  { to: '/accuracy', label: 'Accuracy', hi: 'सटीकता' },
 ];
 
 const THEME_KEY = 'agri.theme';
@@ -59,7 +60,7 @@ export default function Navbar() {
   };
 
   const linkClass = ({ isActive }) =>
-    `relative rounded-lg px-3 py-2 text-sm transition-colors duration-200 ${
+    `relative whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors duration-200 ${
       isActive
         ? 'font-semibold text-mandi-800 dark:text-mandi-300'
         : 'muted hover:text-soil-900 dark:hover:text-soil-100'
@@ -81,7 +82,7 @@ export default function Navbar() {
           <span className="hidden sm:inline">Agri Market AI</span>
         </NavLink>
 
-        <ul className="ml-6 hidden items-center gap-0.5 md:flex">
+        <ul className="ml-6 hidden items-center gap-0.5 lg:flex">
           {LINKS.map((link) => (
             <li key={link.to}>
               <NavLink to={link.to} end={link.end} className={linkClass}>
@@ -126,14 +127,14 @@ export default function Navbar() {
               </button>
             </>
           ) : (
-            <NavLink to="/login" className="btn-primary hidden sm:inline-flex">
+            <NavLink to="/login" className="btn-primary hidden whitespace-nowrap sm:inline-flex">
               Sign in
             </NavLink>
           )}
 
           <button
             type="button"
-            className="btn-ghost h-9 w-9 p-0 md:hidden"
+            className="btn-ghost h-9 w-9 p-0 lg:hidden"
             onClick={() => setOpen((value) => !value)}
             aria-expanded={open}
             aria-controls="mobile-nav"
@@ -147,7 +148,7 @@ export default function Navbar() {
       {open && (
         <div
           id="mobile-nav"
-          className="border-t bg-[rgb(var(--surface))] px-4 pb-4 pt-2 md:hidden"
+          className="border-t bg-[rgb(var(--surface))] px-4 pb-4 pt-2 lg:hidden"
         >
           <ul className="space-y-0.5">
             {LINKS.map((link) => (

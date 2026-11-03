@@ -4,10 +4,10 @@ import ForecastChart from '../components/ForecastChart.jsx';
 import TrendChart from '../components/TrendChart.jsx';
 import WeatherCard from '../components/WeatherCard.jsx';
 import ConfidenceBar from '../components/ConfidenceBar.jsx';
+import { CropSelect, DistrictSelect, StateSelect } from '../components/Pickers.jsx';
+import useCatalog from '../hooks/useCatalog.js';
 import * as api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
-
-const CROPS = ['Tomato', 'Onion', 'Wheat', 'Potato', 'Rice', 'Maize', 'Mustard'];
 const WINDOWS = [
   { days: 30, label: '1 month' },
   { days: 45, label: '6 weeks' },
@@ -16,7 +16,9 @@ const WINDOWS = [
 
 export default function PricePage() {
   const { user } = useAuth();
+  const catalog = useCatalog();
   const [crop, setCrop] = useState('Tomato');
+  const [state, setState] = useState(user?.location?.state || 'Bihar');
   const [district, setDistrict] = useState(user?.location?.district || 'Patna');
   const [days, setDays] = useState(45);
   const [series, setSeries] = useState([]);
@@ -30,7 +32,7 @@ export default function PricePage() {
     setStatus('loading');
     setError(null);
     try {
-      const params = { crop, district: district || undefined, days };
+      const params = { crop, state, district: district || undefined, days };
       // The series and trend are the page; the forecast and weather enrich it.
       // Settling them separately means one flaky upstream cannot blank the page.
       const [seriesResult, trendResult] = await Promise.all([
@@ -42,8 +44,8 @@ export default function PricePage() {
       setStatus('ready');
 
       const [forecastResult, weatherResult] = await Promise.allSettled([
-        api.priceForecast({ crop, district: district || undefined, horizon: 7 }),
-        api.weatherOutlook({ crop, district: district || undefined }),
+        api.priceForecast({ crop, state, district: district || undefined, horizon: 7 }),
+        api.weatherOutlook({ crop, state, district: district || undefined }),
       ]);
       setForecast(forecastResult.status === 'fulfilled' ? forecastResult.value : null);
       setWeather(weatherResult.status === 'fulfilled' ? weatherResult.value : null);
@@ -51,7 +53,7 @@ export default function PricePage() {
       setError(caught.message);
       setStatus('error');
     }
-  }, [crop, district, days]);
+  }, [crop, state, district, days]);
 
   useEffect(() => {
     load();
@@ -67,7 +69,7 @@ export default function PricePage() {
       </header>
 
       <form
-        className="surface mb-6 grid gap-3 p-4 sm:grid-cols-3"
+        className="surface mb-6 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4"
         onSubmit={(event) => {
           event.preventDefault();
           load();
@@ -75,22 +77,29 @@ export default function PricePage() {
       >
         <label className="text-sm">
           <span className="label">Crop · फसल</span>
-          <select className="field" value={crop} onChange={(e) => setCrop(e.target.value)}>
-            {CROPS.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
+          <CropSelect catalog={catalog} value={crop} onChange={setCrop} />
+        </label>
+
+        <label className="text-sm">
+          <span className="label">State · राज्य</span>
+          <StateSelect
+            catalog={catalog}
+            value={state}
+            onChange={(next) => {
+              setState(next);
+              setDistrict(catalog.states.find((s) => s.name === next)?.districts[0] || '');
+            }}
+          />
         </label>
 
         <label className="text-sm">
           <span className="label">District · जिला</span>
-          <input
-            className="field"
+          <DistrictSelect
+            catalog={catalog}
+            state={state}
             value={district}
-            onChange={(e) => setDistrict(e.target.value)}
-            placeholder="Patna"
+            onChange={setDistrict}
+            allowAll={false}
           />
         </label>
 

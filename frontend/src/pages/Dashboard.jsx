@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import MandiCard from '../components/MandiCard.jsx';
+import { CropSelect, DistrictSelect, StateSelect } from '../components/Pickers.jsx';
+import useCatalog from '../hooks/useCatalog.js';
 import * as api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
-const CROPS = ['Tomato', 'Onion', 'Wheat', 'Potato', 'Rice', 'Maize', 'Mustard'];
-const STATES = ['Bihar', 'Uttar Pradesh', 'Madhya Pradesh', 'Punjab', 'Haryana', 'Rajasthan'];
-
 export default function Dashboard() {
   const { user } = useAuth();
+  const catalog = useCatalog();
   const [crop, setCrop] = useState('Tomato');
   const [state, setState] = useState(user?.location?.state || 'Bihar');
   const [district, setDistrict] = useState(user?.location?.district || '');
@@ -65,34 +65,24 @@ export default function Dashboard() {
       >
         <label className="text-sm">
           <span className="label">Crop · फसल</span>
-          <select className="field" value={crop} onChange={(e) => setCrop(e.target.value)}>
-            {CROPS.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
+          <CropSelect catalog={catalog} value={crop} onChange={setCrop} />
         </label>
 
         <label className="text-sm">
           <span className="label">State · राज्य</span>
-          <select className="field" value={state} onChange={(e) => setState(e.target.value)}>
-            {STATES.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
+          <StateSelect
+            catalog={catalog}
+            value={state}
+            onChange={(next) => {
+              setState(next);
+              setDistrict(''); // a district belongs to its state
+            }}
+          />
         </label>
 
         <label className="text-sm">
           <span className="label">District · जिला</span>
-          <input
-            className="field"
-            value={district}
-            onChange={(e) => setDistrict(e.target.value)}
-            placeholder="All districts"
-          />
+          <DistrictSelect catalog={catalog} state={state} value={district} onChange={setDistrict} />
         </label>
 
         <div className="flex items-end">

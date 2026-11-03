@@ -17,11 +17,25 @@
  * Prices are never *written* from cache into a decision silently: the header
  * is what lets the interface tell the farmer the figure may be old.
  */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL_CACHE = `agri-shell-${VERSION}`;
 const DATA_CACHE = `agri-data-${VERSION}`;
 
 const SHELL_ASSETS = ['/', '/manifest.webmanifest', '/icon.svg'];
+
+// Every file of the current build, listed by the build itself. Routes are
+// split into their own chunks, so caching only the shell left any page not yet
+// opened online without its code — offline, it rendered blank.
+async function buildAssets() {
+  try {
+    const response = await fetch('/precache-manifest.json', { cache: 'no-store' });
+    if (!response.ok) return [];
+    const files = await response.json();
+    return files.map((file) => `/${file}`);
+  } catch {
+    return []; // no manifest (a dev server): the shell alone is still useful
+  }
+}
 
 // Endpoints worth keeping a copy of. Auth and mutations are excluded: a stale
 // login or a replayed listing would be wrong, not merely old.
@@ -29,7 +43,13 @@ const CACHEABLE_API = [/^\/api\/mandis/, /^\/api\/prices/, /^\/api\/queries\/lan
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(SHELL_CACHE).then((cache) => cache.addAll(SHELL_ASSETS)).then(() => self.skipWaiting()),
+    (async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      await cache.addAll(SHELL_ASSETS);
+      // Individually, so one missing file cannot fail the whole install.
+      await Promise.all((await buildAssets()).map((url) => cache.add(url).catch(() => {})));
+      await self.skipWaiting();
+    })(),
   );
 });
 
