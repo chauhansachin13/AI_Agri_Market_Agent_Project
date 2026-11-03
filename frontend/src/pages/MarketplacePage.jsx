@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { CropSelect, cropName } from '../components/Pickers.jsx';
+import { CropSelect } from '../components/Pickers.jsx';
 import useCatalog from '../hooks/useCatalog.js';
 import * as api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -242,14 +242,12 @@ export default function MarketplacePage() {
             <h2 className="mb-3 font-semibold">Filter</h2>
             <label className="block text-sm">
               <span className="label">Crop</span>
-              <select className="field" value={crop} onChange={(e) => setCrop(e.target.value)}>
-                <option value="">All crops</option>
-                {catalog.crops.map((option) => (
-                  <option key={option.commodity} value={option.commodity}>
-                    {cropName(option)}
-                  </option>
-                ))}
-              </select>
+              <CropSelect
+                catalog={catalog}
+                value={crop}
+                onChange={setCrop}
+                allLabel="All crops · सभी फसलें"
+              />
             </label>
             <label className="mt-3 block text-sm">
               <span className="label">District</span>
@@ -258,7 +256,17 @@ export default function MarketplacePage() {
                 value={district}
                 onChange={(e) => setDistrict(e.target.value)}
                 placeholder="All districts"
+                list="market-districts"
               />
+              <datalist id="market-districts">
+                {catalog.states.flatMap((state) =>
+                  state.districts.map((name) => (
+                    <option key={`${state.name}-${name}`} value={name}>
+                      {state.name}
+                    </option>
+                  )),
+                )}
+              </datalist>
             </label>
           </div>
         </aside>

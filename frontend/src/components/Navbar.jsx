@@ -117,12 +117,16 @@ export default function Navbar() {
             <>
               <NavLink
                 to="/profile"
-                className="hidden max-w-[10rem] truncate text-sm hover:underline sm:block"
+                className="hidden max-w-[10rem] truncate text-sm hover:underline xl:block"
                 title={user.name}
               >
                 {user.name}
               </NavLink>
-              <button type="button" onClick={handleSignOut} className="btn-ghost hidden sm:inline-flex">
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="btn-ghost hidden whitespace-nowrap sm:inline-flex"
+              >
                 Sign out
               </button>
             </>
