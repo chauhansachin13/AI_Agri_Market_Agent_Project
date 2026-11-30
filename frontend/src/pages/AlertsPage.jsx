@@ -105,7 +105,7 @@ export default function AlertsPage() {
         </p>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
         <form onSubmit={submit} className="surface h-fit p-5">
           <h2 className="text-base">Watch a price</h2>
           <p lang="hi" className="muted text-xs">

@@ -7,8 +7,10 @@ export default function ChatPage() {
   const { latest } = useQuery();
 
   return (
-    <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-8 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="flex min-h-[70vh] flex-col">
+        {/* Every other page has one; screen readers jump between pages by it. */}
+        <h1 className="sr-only">Ask the mandi assistant · मंडी सहायक से पूछें</h1>
         <ChatBot />
       </div>
 

@@ -2,8 +2,9 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 
 import { useAuth } from '../context/AuthContext.jsx';
-import { useLocation } from '../hooks/useLocation.js';
 import { useQuery } from '../context/QueryContext.jsx';
+import useCatalog from '../hooks/useCatalog.js';
+import { useLocation } from '../hooks/useLocation.js';
 import { useVoice } from '../hooks/useVoice.js';
 import ConfidenceBar from './ConfidenceBar.jsx';
 
@@ -14,14 +15,156 @@ const SPEECH_TAGS = {
   mr: 'mr-IN', bn: 'bn-IN', ta: 'ta-IN',
 };
 
-const SUGGESTIONS = [
-  { hi: 'बिहार में टमाटर का क्या रेट है?', en: 'What is the tomato price in Bihar?' },
-  { hi: 'आसपास गेहूं कौन खरीद रहा है?', en: 'Who is buying wheat nearby?' },
-  { hi: 'क्या मुझे अभी प्याज बेच देना चाहिए?', en: 'Should I sell onions now?' },
-  { hi: 'पिछले हफ्ते से आलू का भाव बढ़ा है?', en: 'Has potato price risen from last week?' },
-];
+// The few words the chat itself says, in the language of the answer beside
+// them. Bhojpuri and Maithili fall back to Hindi, as the answers' own
+// templates do.
+const WORDS = {
+  sources: { en: 'Sources', hi: 'स्रोत', mr: 'स्रोत', bn: 'সূত্র', ta: 'ஆதாரங்கள்' },
+  official: { en: 'Official', hi: 'सरकारी', mr: 'सरकारी', bn: 'সরকারি', ta: 'அரசு' },
+  reference: { en: 'Reference', hi: 'संदर्भ', mr: 'संदर्भ', bn: 'তথ্যসূত্র', ta: 'குறிப்பு' },
+  estimate: { en: 'Estimate', hi: 'अनुमान', mr: 'अंदाज', bn: 'আনুমানিক', ta: 'மதிப்பீடு' },
+  next: { en: 'Ask next', hi: 'आगे पूछें', mr: 'पुढे विचारा', bn: 'পরের প্রশ্ন', ta: 'அடுத்து கேளுங்கள்' },
+  crops: { en: 'Pick a crop', hi: 'फसल चुनें', mr: 'पीक निवडा', bn: 'ফসল বাছুন', ta: 'பயிரைத் தேர்ந்தெடுக்கவும்' },
+  locate: {
+    en: 'Use my location', hi: 'मेरी लोकेशन लें', mr: 'माझे ठिकाण वापरा',
+    bn: 'আমার অবস্থান নিন', ta: 'என் இருப்பிடத்தைப் பயன்படுத்து',
+  },
+  listen: { en: 'Listen', hi: 'सुनें', mr: 'ऐका', bn: 'শুনুন', ta: 'கேளுங்கள்' },
+  about: { en: 'Talking about', hi: 'बात हो रही है', mr: 'विषय', bn: 'বিষয়', ta: 'பேசுவது' },
+  forget: {
+    en: 'Start a new topic', hi: 'नया विषय शुरू करें', mr: 'नवा विषय', bn: 'নতুন বিষয়',
+    ta: 'புதிய தலைப்பு',
+  },
+};
 
-function AgentBubble({ response, language, onSpeak }) {
+export const word = (key, language) =>
+  WORDS[key][language] || WORDS[key][language === 'bho' || language === 'mai' ? 'hi' : 'en'];
+
+// One tap asks the question. Each language gets questions about its own
+// region's crops and mandis; Bhojpuri and Maithili use the Hindi set.
+const SUGGESTIONS = {
+  en: [
+    'What is the tomato price in Bihar?',
+    'Should I sell onions now or wait?',
+    'What is the MSP of wheat this year?',
+    'How do I store onions so they do not rot?',
+    'Who is buying wheat near Patna?',
+    'What will the weather be in Patna this week?',
+  ],
+  hi: [
+    'बिहार में टमाटर का क्या रेट है?',
+    'क्या मुझे अभी प्याज बेच देना चाहिए?',
+    'इस साल गेहूं का MSP कितना है?',
+    'प्याज को सड़ने से कैसे बचाएं?',
+    'पटना के पास गेहूं कौन खरीद रहा है?',
+    'इस हफ्ते पटना में मौसम कैसा रहेगा?',
+  ],
+  mr: [
+    'नाशिकमध्ये कांद्याचा भाव काय आहे?',
+    'कांदा आता विकू की थांबू?',
+    'यंदा सोयाबीनचा हमीभाव किती आहे?',
+    'कांदा जास्त दिवस कसा साठवावा?',
+    'नाशिकमध्ये कांदा कोण खरेदी करतो?',
+    'या आठवड्यात पुण्यात हवामान कसे राहील?',
+  ],
+  bn: [
+    'হুগলিতে আলুর দাম কত?',
+    'আলু এখন বিক্রি করব নাকি অপেক্ষা করব?',
+    'এ বছর ধানের এমএসপি কত?',
+    'আলু কীভাবে রাখব যাতে নষ্ট না হয়?',
+    'বর্ধমানে ধান কে কিনছে?',
+    'এই সপ্তাহে কলকাতায় আবহাওয়া কেমন থাকবে?',
+  ],
+  ta: [
+    'கோயம்புத்தூரில் தக்காளி விலை என்ன?',
+    'இப்போது வெங்காயம் விற்கலாமா, காத்திருக்கலாமா?',
+    'இந்த ஆண்டு நெல்லுக்கு ஆதரவு விலை என்ன?',
+    'வெங்காயம் அழுகாமல் எப்படி சேமிப்பது?',
+    'தஞ்சாவூரில் நெல் யார் வாங்குகிறார்கள்?',
+    'இந்த வாரம் மதுரையில் வானிலை எப்படி இருக்கும்?',
+  ],
+};
+
+const suggestionsFor = (language) =>
+  SUGGESTIONS[language] || SUGGESTIONS[language === 'en' ? 'en' : 'hi'];
+
+// A source's passage, cut at a word near `limit`. Not CSS line-clamp: its
+// -webkit-box layout reports the whole passage on one line as its minimum
+// width, which stretched the chat to 3,000 px on a phone.
+export function excerpt(text, limit = 220) {
+  const value = String(text || '');
+  if (value.length <= limit) return value;
+  const cut = value.lastIndexOf(' ', limit);
+  return `${value.slice(0, cut > limit / 2 ? cut : limit).trimEnd()}…`;
+}
+
+const BADGE = {
+  official: 'chip-mandi',
+  reference: 'chip-neutral',
+  estimate: 'chip-harvest',
+};
+
+function Sources({ sources, language }) {
+  if (!sources?.length) return null;
+  return (
+    <details className="mt-3 rounded-xl border border-black/5 px-3 py-2 text-xs dark:border-white/10">
+      <summary className="cursor-pointer select-none font-medium opacity-80">
+        {word('sources', language)} ({sources.length})
+      </summary>
+      <ul className="mt-2 space-y-2" data-testid="sources">
+        {sources.map((source) => (
+          <li key={source.id}>
+            <p className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold">{source.title}</span>
+              <span className={BADGE[source.authority] || 'chip-neutral'}>
+                {word(source.authority in BADGE ? source.authority : 'reference', language)}
+              </span>
+            </p>
+            {source.text && <p className="muted mt-0.5 break-words">{excerpt(source.text)}</p>}
+            <p className="muted mt-0.5">
+              {source.url ? (
+                <a
+                  href={source.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-2 hover:opacity-100"
+                >
+                  {source.source}
+                </a>
+              ) : (
+                source.source
+              )}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+function Chips({ label, items, onPick, disabled }) {
+  if (!items.length) return null;
+  return (
+    <div className="mt-3" role="group" aria-label={label}>
+      <p className="muted mb-1.5 text-2xs font-semibold uppercase tracking-wide">{label}</p>
+      <div className="flex flex-wrap gap-2">
+        {items.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            disabled={disabled}
+            onClick={() => onPick(item.query)}
+            className="rounded-full border border-mandi-600/30 bg-mandi-50 px-3 py-1.5 text-xs font-medium text-mandi-800 transition hover:bg-mandi-100 disabled:opacity-50 dark:border-mandi-400/30 dark:bg-mandi-500/10 dark:text-mandi-200 dark:hover:bg-mandi-500/20"
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function AgentBubble({ response, language, onSpeak, onAsk, interactive, pending, geo }) {
   // On 'auto' the agent decided the language, so the bubble must follow the
   // response rather than the picker — otherwise a Marathi answer would be
   // labelled and read aloud as Hindi.
@@ -36,13 +179,21 @@ function AgentBubble({ response, language, onSpeak }) {
   const alternate = shown === 'en' ? response.hindi_answer : response.english_answer;
   const [showAlternate, setShowAlternate] = useState(false);
 
+  const clarification = response.clarification;
+  const cropChoices = (clarification?.need === 'crop' ? clarification.options : []).map(
+    (option) => ({ key: option.commodity, label: option.label, query: option.label }),
+  );
+  const followUps = (response.follow_ups || []).map((item) => ({
+    key: item.kind, label: item.label, query: item.query,
+  }));
+
   return (
-    <div className="glass max-w-[85%] p-4">
-      <p lang={shown} className="whitespace-pre-wrap text-sm leading-relaxed">
+    <div className="glass min-w-0 max-w-[92%] p-4 sm:max-w-[85%]">
+      <p lang={shown} className="whitespace-pre-wrap break-words text-sm leading-relaxed">
         {answer}
       </p>
 
-      {alternate && (
+      {alternate && alternate !== answer && (
         <>
           <button
             type="button"
@@ -71,8 +222,24 @@ function AgentBubble({ response, language, onSpeak }) {
         </>
       )}
 
+      {interactive && (
+        <>
+          <Chips label={word('crops', shown)} items={cropChoices} onPick={onAsk} disabled={pending} />
+          {clarification?.need === 'place' && geo.supported && geo.status !== 'ready' && (
+            <button type="button" onClick={geo.request} className="btn-subtle mt-3 text-xs">
+              📍 {word('locate', shown)}
+            </button>
+          )}
+          <Chips label={word('next', shown)} items={followUps} onPick={onAsk} disabled={pending} />
+        </>
+      )}
+
+      <Sources sources={response.sources} language={shown} />
+
       <footer className="mt-3 flex flex-wrap items-center gap-3">
-        <ConfidenceBar score={response.confidence_score} compact />
+        {response.answer_mode !== 'help' && response.answer_mode !== 'clarify' && (
+          <ConfidenceBar score={response.confidence_score} compact />
+        )}
         {response.prediction && (
           <span
             className={`chip ${
@@ -86,24 +253,35 @@ function AgentBubble({ response, language, onSpeak }) {
         )}
         <button
           type="button"
-          onClick={() => onSpeak(answer, SPEECH_TAGS[language] || 'hi-IN')}
+          onClick={() => onSpeak(answer, SPEECH_TAGS[shown] || 'hi-IN')}
           className="ml-auto text-xs opacity-70 hover:opacity-100"
           aria-label="Listen to this answer"
         >
-          🔊 सुनें
+          🔊 {word('listen', shown)}
         </button>
       </footer>
     </div>
   );
 }
 
+function cropLabel(catalog, commodity, language) {
+  const crop = catalog.crops.find((item) => item.commodity === commodity);
+  const labels = crop?.labels || {};
+  return labels[language] || labels[language === 'bho' || language === 'mai' ? 'hi' : 'en']
+    || labels.en || commodity;
+}
+
 export default function ChatBot() {
-  const { ask, messages, pending, reset } = useQuery();
+  const { ask, messages, pending, reset, about, forget, latest } = useQuery();
   const { language } = useAuth();
+  const catalog = useCatalog();
   const voice = useVoice({ lang: SPEECH_TAGS[language] || 'hi-IN' });
   const geo = useLocation();
   const [draft, setDraft] = useState('');
   const endRef = useRef(null);
+
+  // The chat's own words follow the last answer when the language is 'auto'.
+  const shown = language === 'auto' ? latest?.answer_language || 'hi' : language;
 
   // Voice transcription feeds the same input box the keyboard does, so the
   // farmer can correct a misheard word before sending.
@@ -115,18 +293,28 @@ export default function ChatBot() {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages.length, pending]);
 
-  const submit = async (event) => {
-    event?.preventDefault();
-    const text = draft.trim();
-    if (!text || pending) return;
+  const send = async (text) => {
+    const question = String(text || '').trim();
+    if (!question || pending) return;
     setDraft('');
     voice.reset();
-    await ask(text, {
+    await ask(question, {
       ...(geo.coordinates ? { coordinates: geo.coordinates } : {}),
       // 'auto' sends nothing, so detection decides.
       languageOverride: language === 'auto' ? undefined : language,
     });
   };
+
+  const submit = (event) => {
+    event?.preventDefault();
+    send(draft);
+  };
+
+  const lastAgent = messages.map((m) => m.role).lastIndexOf('agent');
+  const topic = [
+    about.crop && cropLabel(catalog, about.crop, shown),
+    about.district || about.state,
+  ].filter(Boolean);
 
   return (
     <section className="flex h-full flex-col" data-testid="chatbot">
@@ -135,18 +323,19 @@ export default function ChatBot() {
           <div className="surface p-5">
             <h2 className="text-lg font-semibold">नमस्ते! मैं आपका मंडी सहायक हूँ।</h2>
             <p className="muted mt-1 text-sm">
-              Ask about mandi prices, buyers, or whether to sell — in whichever language
-              you picked above.
+              Ask about mandi prices, MSP, the best month to sell, storage, buyers or the
+              weather — in any of seven languages. Tap a question to try it.
             </p>
             <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-              {SUGGESTIONS.map((suggestion) => (
-                <li key={suggestion.en}>
+              {suggestionsFor(language === 'auto' ? 'hi' : language).map((suggestion) => (
+                <li key={suggestion}>
                   <button
                     type="button"
-                    onClick={() => setDraft(language === 'en' ? suggestion.en : suggestion.hi)}
+                    onClick={() => send(suggestion)}
+                    disabled={pending}
                     className="w-full rounded-xl border border-mandi-600/20 px-3 py-2 text-left text-sm hover:bg-mandi-50 dark:hover:bg-white/5"
                   >
-                    {language === 'en' ? suggestion.en : suggestion.hi}
+                    {suggestion}
                   </button>
                 </li>
               ))}
@@ -158,7 +347,7 @@ export default function ChatBot() {
           if (message.role === 'farmer') {
             return (
               <div key={index} className="flex justify-end">
-                <p className="max-w-[80%] rounded-2xl bg-mandi-600 px-4 py-2.5 text-sm text-white">
+                <p className="max-w-[80%] break-words rounded-2xl bg-mandi-600 px-4 py-2.5 text-sm text-white">
                   {message.text}
                 </p>
               </div>
@@ -175,7 +364,15 @@ export default function ChatBot() {
           }
           return (
             <div key={index} className="flex justify-start">
-              <AgentBubble response={message.response} language={language} onSpeak={voice.speak} />
+              <AgentBubble
+                response={message.response}
+                language={language}
+                onSpeak={voice.speak}
+                onAsk={send}
+                interactive={index === lastAgent}
+                pending={pending}
+                geo={geo}
+              />
             </div>
           );
         })}
@@ -195,6 +392,22 @@ export default function ChatBot() {
         )}
         <div ref={endRef} />
       </div>
+
+      {topic.length > 0 && (
+        <div className="mt-3 flex items-center gap-2 text-xs" data-testid="topic">
+          <span className="muted">{word('about', shown)}:</span>
+          <span className="chip-mandi">{topic.join(' · ')}</span>
+          <button
+            type="button"
+            onClick={forget}
+            className="muted rounded-full px-1.5 hover:opacity-100"
+            aria-label={word('forget', shown)}
+            title={word('forget', shown)}
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       <form onSubmit={submit} className="mt-3 flex items-end gap-2">
         <label className="sr-only" htmlFor="chat-input">

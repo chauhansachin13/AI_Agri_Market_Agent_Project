@@ -171,7 +171,7 @@ export default function MarketplacePage() {
         <p className="surface mb-4 p-3 text-sm text-red-700 dark:text-red-300">{error}</p>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
         <aside className="space-y-4">
           {isAuthenticated ? (
             <form onSubmit={submitListing} className="surface p-4">

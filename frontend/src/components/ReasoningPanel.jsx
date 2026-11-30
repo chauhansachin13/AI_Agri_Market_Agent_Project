@@ -25,7 +25,17 @@ const STATUS_STYLE = {
     en: 'Not enough evidence',
     hi: 'पर्याप्त प्रमाण नहीं',
   },
+  // A reply that asks for the crop, or says what the assistant can do, states
+  // no fact, so there is nothing to verify; a red "not enough evidence" read
+  // as if it had failed.
+  nothing_claimed: {
+    className: 'bg-soil-900/[0.05] text-soil-600 dark:bg-white/[0.07] dark:text-soil-300',
+    en: 'Nothing to verify',
+    hi: 'जाँचने लायक कोई दावा नहीं',
+  },
 };
+
+const NOTHING_CLAIMED = new Set(['clarify', 'help']);
 
 function stepParts(step) {
   const separator = step.indexOf(':');
@@ -52,10 +62,12 @@ export default function ReasoningPanel({ response, open = true }) {
 
   const steps = response.reasoning_steps || [];
   const claims = response.fact_check_claims || [];
-  const status = STATUS_STYLE[response.fact_check_status] || STATUS_STYLE.insufficient_evidence;
+  const status = NOTHING_CLAIMED.has(response.answer_mode)
+    ? STATUS_STYLE.nothing_claimed
+    : STATUS_STYLE[response.fact_check_status] || STATUS_STYLE.insufficient_evidence;
 
   return (
-    <aside className="surface p-5" data-testid="reasoning-panel">
+    <aside className="surface min-w-0 p-5" data-testid="reasoning-panel">
       <header className="flex items-center justify-between gap-3">
         <h2 className="text-sm font-semibold uppercase tracking-wide opacity-60">
           AI Reasoning · सोचने का तरीका
