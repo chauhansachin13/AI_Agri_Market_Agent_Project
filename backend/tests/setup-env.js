@@ -9,6 +9,9 @@
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'test-secret';
 process.env.RATE_LIMIT_MAX = '1000000';
+// Tests sign in with wrong passwords on purpose; the one that tests the
+// sign-in budget sets its own before importing this.
+process.env.SIGN_IN_FAILURES_MAX = process.env.SIGN_IN_FAILURES_MAX || '1000000';
 process.env.MONGO_URI = '';
 process.env.MANDI_CACHE_TTL_MS = process.env.MANDI_CACHE_TTL_MS || '60000';
 

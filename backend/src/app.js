@@ -79,6 +79,17 @@ export function createApp() {
     });
   });
 
+  // Password guessing gets a much smaller budget than the rest of the API.
+  // Only failures count, so a farmer who signs in correctly is never held up.
+  const signInLimiter = rateLimit({
+    windowMs: config.rateLimitWindowMs,
+    max: config.signInFailuresMax,
+    skipSuccessfulRequests: true,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many failed sign-in attempts. Please wait 15 minutes and try again.' },
+  });
+  app.use(['/api/auth/login', '/api/auth/register'], signInLimiter);
   app.use('/api/auth', authRouter);
   app.use('/api/catalog', catalogRouter);
   app.use('/api/alerts', alertsRouter);

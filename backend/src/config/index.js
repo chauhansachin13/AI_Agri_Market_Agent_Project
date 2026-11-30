@@ -30,6 +30,9 @@ export const config = {
 
   rateLimitWindowMs: toInt(process.env.RATE_LIMIT_WINDOW_MS, 15 * 60 * 1000),
   rateLimitMax: toInt(process.env.RATE_LIMIT_MAX, 300),
+  // Failed sign-ins allowed per window and address, on top of the limit above:
+  // 300 requests would otherwise be 300 password guesses.
+  signInFailuresMax: toInt(process.env.SIGN_IN_FAILURES_MAX, 10),
 
   // Section 6.3: WhatsApp Business API delivery. Every field is optional; the
   // integration reports itself unconfigured rather than failing at startup.
