@@ -198,3 +198,34 @@ describe('excerpt', () => {
     expect(cut.endsWith('word…')).toBe(true);
   });
 });
+
+describe('answer parts', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    resetCatalogCache();
+    api.askAgent.mockReset();
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  it('lays an answer out by part, with its figures picked out', async () => {
+    renderChat();
+    api.askAgent.mockResolvedValueOnce({
+      ...PRICE_ANSWER,
+      answer: 'Onion is about Rs 1475 at Lasalgaon. Wait a week. Note: offline data.',
+      answer_parts: [
+        { kind: 'price', text: 'Onion is about Rs 1475 at Lasalgaon on 2026-11-30.' },
+        { kind: 'advice', text: 'Wait a week.' },
+        { kind: 'note', text: 'Note: offline data.' },
+      ],
+    });
+    fireEvent.change(await screen.findByLabelText('Ask a question about mandi prices'), {
+      target: { value: 'onion price' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'भेजें' }));
+    expect(await screen.findByText('1475')).toContainHTML('strong');
+    expect(screen.getByText('Wait a week.')).toBeInTheDocument();
+    expect(screen.getByText('Note: offline data.')).toBeInTheDocument();
+    // A date is not a figure to pick out.
+    expect(screen.queryByText('2026')).not.toBeInTheDocument();
+  });
+});

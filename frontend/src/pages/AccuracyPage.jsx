@@ -42,7 +42,9 @@ function Bars({ rows }) {
           </div>
           <div className="mt-1 h-1.5 rounded-full bg-soil-100 dark:bg-soil-800" aria-hidden="true">
             <div
-              className={`h-1.5 rounded-full ${best ? 'bg-mandi-500' : 'bg-soil-400'}`}
+              className={`reveal-bar h-1.5 rounded-full ${
+                best ? 'bg-gradient-to-r from-mandi-500 to-harvest-400' : 'bg-soil-400'
+              }`}
               style={{ width: `${value * 100}%` }}
             />
           </div>
@@ -73,10 +75,13 @@ function Comparison({ label, hint, before, after }) {
       </div>
       <div className="mt-1.5 space-y-1" aria-hidden="true">
         <div className="h-1.5 rounded-full bg-soil-100 dark:bg-soil-800">
-          <div className="h-1.5 rounded-full bg-soil-400" style={{ width: `${before * 100}%` }} />
+          <div className="reveal-bar h-1.5 rounded-full bg-soil-400" style={{ width: `${before * 100}%` }} />
         </div>
         <div className="h-1.5 rounded-full bg-soil-100 dark:bg-soil-800">
-          <div className="h-1.5 rounded-full bg-mandi-500" style={{ width: `${after * 100}%` }} />
+          <div
+            className="reveal-bar h-1.5 rounded-full bg-gradient-to-r from-mandi-500 to-harvest-400"
+            style={{ width: `${after * 100}%` }}
+          />
         </div>
       </div>
     </div>
@@ -98,7 +103,7 @@ function Legend({ before, after }) {
 
 function Section({ eyebrow, title, hi, children }) {
   return (
-    <section className="surface p-6 sm:p-8">
+    <section className="surface reveal p-6 sm:p-8">
       <p className="eyebrow">{eyebrow}</p>
       <h2 className="mt-1 text-xl sm:text-2xl">{title}</h2>
       {hi && (

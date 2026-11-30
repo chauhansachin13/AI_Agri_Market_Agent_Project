@@ -1,3 +1,5 @@
+import WeatherIcon from './WeatherIcon.jsx';
+
 /**
  * Weather outlook and its supply implication (§6.3).
  *
@@ -42,16 +44,14 @@ export default function WeatherCard({ weather, language = 'hi' }) {
   return (
     <section className="surface animate-fade-up p-4" data-testid="weather-card">
       <header className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="text-base font-semibold">
-            <span aria-hidden="true" className="mr-1.5">
-              {risk.icon}
-            </span>
-            {risk.en}
-          </h3>
-          <p lang="hi" className="muted text-xs">
-            {risk.hi}
-          </p>
+        <div className="flex items-center gap-3">
+          <WeatherIcon kind={weather.supply_risk} />
+          <div>
+            <h3 className="text-base font-semibold">{risk.en}</h3>
+            <p lang="hi" className="muted text-xs">
+              {risk.hi}
+            </p>
+          </div>
         </div>
         <span className={`chip ${risk.className}`}>{weather.district || weather.state || '—'}</span>
       </header>

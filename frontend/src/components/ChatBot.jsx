@@ -148,19 +148,127 @@ function Chips({ label, items, onPick, disabled }) {
     <div className="mt-3" role="group" aria-label={label}>
       <p className="muted mb-1.5 text-2xs font-semibold uppercase tracking-wide">{label}</p>
       <div className="flex flex-wrap gap-2">
-        {items.map((item) => (
+        {items.map((item, index) => (
           <button
             key={item.key}
             type="button"
             disabled={disabled}
             onClick={() => onPick(item.query)}
-            className="rounded-full border border-mandi-600/30 bg-mandi-50 px-3 py-1.5 text-xs font-medium text-mandi-800 transition hover:bg-mandi-100 disabled:opacity-50 dark:border-mandi-400/30 dark:bg-mandi-500/10 dark:text-mandi-200 dark:hover:bg-mandi-500/20"
+            style={{ animationDelay: `${120 + index * 70}ms` }}
+            className="animate-pop-in rounded-full border border-mandi-600/30 bg-mandi-50 px-3 py-1.5 text-xs font-medium text-mandi-800 transition hover:-translate-y-0.5 hover:bg-mandi-100 hover:shadow-sm active:scale-95 disabled:opacity-50 dark:border-mandi-400/30 dark:bg-mandi-500/10 dark:text-mandi-200 dark:hover:bg-mandi-500/20"
           >
             {item.label}
           </button>
         ))}
       </div>
     </div>
+  );
+}
+
+// What each kind of sentence in an answer is, at a glance.
+const PART_ICON = {
+  price: '💰',
+  others: '🏪',
+  advice: '🧭',
+  forecast: '🔮',
+  season: '📅',
+  buyers: '🤝',
+  knowledge: '📘',
+  msp_compare: '⚖️',
+  weather: '🌦️',
+  overview: '📋',
+  clarify: '❓',
+  help: '💡',
+  none: '🔎',
+};
+const TREND_ICON = { upward: '📈', downward: '📉' };
+
+// Dates stay plain; every other figure is what a farmer scans for.
+const FIGURE = /(\d{4}-\d{2}-\d{2})|(\d[\d,]*(?:\.\d+)?)/g;
+
+export function Figures({ text }) {
+  const out = [];
+  let last = 0;
+  for (const match of String(text).matchAll(FIGURE)) {
+    if (match.index > last) out.push(String(text).slice(last, match.index));
+    out.push(
+      match[2] ? (
+        <strong key={match.index} className="font-semibold text-mandi-700 dark:text-mandi-300">
+          {match[0]}
+        </strong>
+      ) : (
+        match[0]
+      ),
+    );
+    last = match.index + match[0].length;
+  }
+  out.push(String(text).slice(last));
+  return out;
+}
+
+/** The answer laid out by what each sentence is, rising in one after another. */
+function AnswerParts({ parts, language, trend }) {
+  const main = parts.filter((part) => part.kind !== 'note');
+  const notes = parts.filter((part) => part.kind === 'note');
+  return (
+    <div lang={language} className="space-y-2 text-sm leading-relaxed">
+      {main.map((part, index) => (
+        <p
+          key={index}
+          className={`flex animate-pop-in gap-2.5 ${
+            part.kind === 'advice'
+              ? 'rounded-xl bg-mandi-50 px-3 py-2 ring-1 ring-inset ring-mandi-500/15 dark:bg-mandi-500/10'
+              : ''
+          }`}
+          style={{ animationDelay: `${index * 90}ms` }}
+        >
+          <span aria-hidden="true" className="shrink-0">
+            {part.kind === 'trend' ? TREND_ICON[trend] || '➖' : PART_ICON[part.kind] || '•'}
+          </span>
+          <span className="min-w-0 break-words">
+            <Figures text={part.text} />
+          </span>
+        </p>
+      ))}
+      {notes.map((part, index) => (
+        <p key={`note-${index}`} className="muted flex gap-2.5 text-xs">
+          <span aria-hidden="true" className="shrink-0">ℹ️</span>
+          <span className="min-w-0 break-words">{part.text}</span>
+        </p>
+      ))}
+    </div>
+  );
+}
+
+const SPARKS = Array.from({ length: 8 }, (_, i) => {
+  const angle = (i / 8) * Math.PI * 2;
+  return { x: Math.cos(angle) * 26, y: Math.sin(angle) * 18 };
+});
+
+/** SELL lands with a small burst of sparks; WAIT turns an hourglass. */
+function Verdict({ sell }) {
+  return (
+    <span className="relative inline-flex">
+      {sell &&
+        SPARKS.map((spark, index) => (
+          <span
+            key={index}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 top-1/2 h-1.5 w-1.5 animate-burst rounded-full bg-harvest-400"
+            style={{ '--bx': `${spark.x}px`, '--by': `${spark.y}px`, animationDelay: '0.25s' }}
+          />
+        ))}
+      <span
+        className={`chip relative animate-pop-in ${sell ? 'bg-mandi-600 text-white' : 'bg-amber-500 text-white'}`}
+      >
+        {!sell && (
+          <span aria-hidden="true" className="inline-block animate-flip-glass">
+            ⏳
+          </span>
+        )}
+        {sell ? 'बेचें · SELL' : 'रुकें · WAIT'}
+      </span>
+    </span>
   );
 }
 
@@ -188,10 +296,20 @@ function AgentBubble({ response, language, onSpeak, onAsk, interactive, pending,
   }));
 
   return (
-    <div className="glass min-w-0 max-w-[92%] p-4 sm:max-w-[85%]">
-      <p lang={shown} className="whitespace-pre-wrap break-words text-sm leading-relaxed">
-        {answer}
-      </p>
+    <div className="glass min-w-0 max-w-[92%] origin-bottom-left animate-pop-in p-4 sm:max-w-[85%]">
+      {/* The typed parts describe the answer in its own language; a
+          translation shown instead is plain text. */}
+      {response.answer_parts?.length > 0 && shown === response.answer_language ? (
+        <AnswerParts
+          parts={response.answer_parts}
+          language={shown}
+          trend={response.trend_analysis?.direction}
+        />
+      ) : (
+        <p lang={shown} className="whitespace-pre-wrap break-words text-sm leading-relaxed">
+          {answer}
+        </p>
+      )}
 
       {alternate && alternate !== answer && (
         <>
@@ -240,17 +358,7 @@ function AgentBubble({ response, language, onSpeak, onAsk, interactive, pending,
         {response.answer_mode !== 'help' && response.answer_mode !== 'clarify' && (
           <ConfidenceBar score={response.confidence_score} compact />
         )}
-        {response.prediction && (
-          <span
-            className={`chip ${
-              response.prediction.recommendation === 'SELL'
-                ? 'bg-mandi-600 text-white'
-                : 'bg-amber-500 text-white'
-            }`}
-          >
-            {response.prediction.recommendation === 'SELL' ? 'बेचें · SELL' : 'रुकें · WAIT'}
-          </span>
-        )}
+        {response.prediction && <Verdict sell={response.prediction.recommendation === 'SELL'} />}
         <button
           type="button"
           onClick={() => onSpeak(answer, SPEECH_TAGS[shown] || 'hi-IN')}
@@ -320,22 +428,35 @@ export default function ChatBot() {
     <section className="flex h-full flex-col" data-testid="chatbot">
       <div className="flex-1 space-y-4 overflow-y-auto p-1" role="log" aria-live="polite">
         {messages.length === 0 && (
-          <div className="surface p-5">
-            <h2 className="text-lg font-semibold">नमस्ते! मैं आपका मंडी सहायक हूँ।</h2>
+          <div className="surface animate-pop-in p-5">
+            <h2 className="flex items-center gap-2 text-lg font-semibold">
+              <span aria-hidden="true" className="inline-block animate-float text-2xl">🙏</span>
+              नमस्ते! मैं आपका मंडी सहायक हूँ।
+            </h2>
             <p className="muted mt-1 text-sm">
               Ask about mandi prices, MSP, the best month to sell, storage, buyers or the
               weather — in any of seven languages. Tap a question to try it.
             </p>
             <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-              {suggestionsFor(language === 'auto' ? 'hi' : language).map((suggestion) => (
-                <li key={suggestion}>
+              {suggestionsFor(language === 'auto' ? 'hi' : language).map((suggestion, index) => (
+                <li
+                  key={suggestion}
+                  className="animate-pop-in"
+                  style={{ animationDelay: `${80 + index * 60}ms` }}
+                >
                   <button
                     type="button"
                     onClick={() => send(suggestion)}
                     disabled={pending}
-                    className="w-full rounded-xl border border-mandi-600/20 px-3 py-2 text-left text-sm hover:bg-mandi-50 dark:hover:bg-white/5"
+                    className="group flex w-full items-center gap-2 rounded-xl border border-mandi-600/20 px-3 py-2 text-left text-sm transition hover:-translate-y-0.5 hover:border-mandi-500/40 hover:bg-mandi-50 hover:shadow-sm dark:hover:bg-white/5"
                   >
-                    {suggestion}
+                    <span className="flex-1">{suggestion}</span>
+                    <span
+                      aria-hidden="true"
+                      className="text-mandi-600 opacity-0 transition-all duration-300 group-hover:translate-x-0.5 group-hover:opacity-100"
+                    >
+                      →
+                    </span>
                   </button>
                 </li>
               ))}
@@ -347,7 +468,7 @@ export default function ChatBot() {
           if (message.role === 'farmer') {
             return (
               <div key={index} className="flex justify-end">
-                <p className="max-w-[80%] break-words rounded-2xl bg-mandi-600 px-4 py-2.5 text-sm text-white">
+                <p className="max-w-[80%] origin-bottom-right animate-pop-in break-words rounded-2xl rounded-br-md bg-gradient-to-br from-mandi-500 to-mandi-700 px-4 py-2.5 text-sm text-white shadow-sm">
                   {message.text}
                 </p>
               </div>
@@ -356,7 +477,7 @@ export default function ChatBot() {
           if (message.role === 'error') {
             return (
               <div key={index} className="flex justify-start">
-                <p className="max-w-[85%] rounded-2xl bg-red-100 px-4 py-2.5 text-sm text-red-900 dark:bg-red-900/30 dark:text-red-200">
+                <p className="max-w-[85%] origin-bottom-left animate-pop-in rounded-2xl bg-red-100 px-4 py-2.5 text-sm text-red-900 dark:bg-red-900/30 dark:text-red-200">
                   {message.text}
                 </p>
               </div>
@@ -378,23 +499,28 @@ export default function ChatBot() {
         })}
 
         {pending && (
-          <div className="flex items-center gap-2 px-2 text-sm opacity-70" data-testid="thinking">
-            {[0, 1, 2].map((dot) => (
-              <motion.span
-                key={dot}
-                className="h-2 w-2 rounded-full bg-mandi-600"
-                animate={{ opacity: [0.3, 1, 0.3] }}
-                transition={{ duration: 1.2, repeat: Infinity, delay: dot * 0.2 }}
-              />
+          <div
+            className="flex w-fit origin-bottom-left animate-pop-in items-center gap-2 rounded-2xl rounded-bl-md border bg-[rgb(var(--surface))] px-3 py-2 text-sm"
+            data-testid="thinking"
+          >
+            {['🌾', '🧅', '🍅'].map((crop, index) => (
+              <span
+                key={crop}
+                aria-hidden="true"
+                className="inline-block animate-crop-bounce"
+                style={{ animationDelay: `${index * 0.15}s` }}
+              >
+                {crop}
+              </span>
             ))}
-            <span>सोच रहा हूँ…</span>
+            <span className="muted">सोच रहा हूँ…</span>
           </div>
         )}
         <div ref={endRef} />
       </div>
 
       {topic.length > 0 && (
-        <div className="mt-3 flex items-center gap-2 text-xs" data-testid="topic">
+        <div key={topic.join('|')} className="mt-3 flex animate-pop-in items-center gap-2 text-xs" data-testid="topic">
           <span className="muted">{word('about', shown)}:</span>
           <span className="chip-mandi">{topic.join(' · ')}</span>
           <button
@@ -427,17 +553,40 @@ export default function ChatBot() {
           <button
             type="button"
             onClick={voice.listening ? voice.stop : voice.start}
-            className={`btn ${voice.listening ? 'bg-red-600 text-white' : 'btn-ghost'}`}
+            className={`btn relative ${voice.listening ? 'bg-red-600 text-white' : 'btn-ghost'}`}
             aria-pressed={voice.listening}
             aria-label={voice.listening ? 'Stop listening' : 'Speak your question'}
             title={voice.listening ? 'Stop' : 'Speak'}
           >
-            {voice.listening ? '⏹' : '🎤'}
+            {/* While listening, rings spread out like sound from the mic. */}
+            {voice.listening &&
+              [0, 1].map((ring) => (
+                <span
+                  key={ring}
+                  aria-hidden="true"
+                  className="absolute inset-0 animate-pulse-ring rounded-xl bg-red-500/50"
+                  style={{ animationDelay: `${ring * 0.8}s` }}
+                />
+              ))}
+            <span className="relative">{voice.listening ? '⏹' : '🎤'}</span>
           </button>
         )}
 
-        <button type="submit" className="btn-primary" disabled={pending || !draft.trim()}>
+        <button type="submit" className="btn-primary shine-on-hover group" disabled={pending || !draft.trim()}>
           {pending ? '…' : 'भेजें'}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            className="h-4 w-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:-rotate-12"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M22 2 11 13" />
+            <path d="M22 2 15 22l-4-9-9-4 20-7z" />
+          </svg>
         </button>
       </form>
 

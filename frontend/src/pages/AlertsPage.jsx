@@ -185,7 +185,10 @@ export default function AlertsPage() {
           )}
 
           {status === 'ready' && alerts.length === 0 && (
-            <p className="surface p-8 text-center text-sm muted">
+            <p className="surface animate-pop-in p-8 text-center text-sm muted">
+              <span aria-hidden="true" className="mb-3 block origin-top animate-[wiggle_2.4s_ease-in-out_infinite] text-4xl">
+                🔔
+              </span>
               No alerts yet. Add the price you are waiting for and we will watch it.
               <span lang="hi" className="mt-1 block">
                 अभी कोई अलर्ट नहीं। जिस भाव का इंतज़ार है, वह जोड़ दीजिए।
@@ -194,8 +197,13 @@ export default function AlertsPage() {
           )}
 
           <ul className="space-y-3">
-            {alerts.map((alert) => (
-              <li key={alert.id} className="surface p-4" data-testid="alert-row">
+            {alerts.map((alert, index) => (
+              <li
+                key={alert.id}
+                className="surface animate-pop-in p-4 transition-shadow hover:shadow-lift"
+                style={{ animationDelay: `${Math.min(index * 50, 300)}ms` }}
+                data-testid="alert-row"
+              >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="font-semibold">

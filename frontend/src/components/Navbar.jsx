@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 
 import LanguageSwitcher from './LanguageSwitcher.jsx';
@@ -51,6 +51,22 @@ export default function Navbar() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  // Where the sliding pill sits: under whichever link is the current page.
+  const linksRef = useRef(null);
+  const [pill, setPill] = useState(null);
+  useLayoutEffect(() => {
+    const list = linksRef.current;
+    if (!list) return undefined;
+    const place = () => {
+      const active = list.querySelector('a[aria-current="page"]');
+      setPill(active ? { left: active.offsetLeft, width: active.offsetWidth } : null);
+    };
+    place();
+    window.addEventListener('resize', place);
+    document.fonts?.ready?.then(place);
+    return () => window.removeEventListener('resize', place);
+  }, [location.pathname]);
+
   // A route change should always close the mobile menu, however it happened.
   useEffect(() => setOpen(false), [location.pathname]);
 
@@ -60,7 +76,7 @@ export default function Navbar() {
   };
 
   const linkClass = ({ isActive }) =>
-    `relative whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors duration-200 ${
+    `relative isolate whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors duration-200 ${
       isActive
         ? 'font-semibold text-mandi-800 dark:text-mandi-300'
         : 'muted hover:text-soil-900 dark:hover:text-soil-100'
@@ -75,25 +91,31 @@ export default function Navbar() {
       }`}
     >
       <nav className="container-page flex h-16 items-center gap-2">
-        <NavLink to="/" className="flex shrink-0 items-center gap-2 font-bold tracking-tight">
-          <span aria-hidden="true" className="text-xl">
+        <NavLink to="/" className="group flex shrink-0 items-center gap-2 font-bold tracking-tight">
+          <span
+            aria-hidden="true"
+            className="inline-block text-xl transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-125"
+          >
             🌾
           </span>
           <span className="hidden sm:inline">Agri Market AI</span>
         </NavLink>
 
-        <ul className="ml-6 hidden items-center gap-0.5 lg:flex">
+        <ul ref={linksRef} className="relative ml-6 hidden items-center gap-0.5 lg:flex">
+          {/* One pill, shared by every link, that slides to the page you
+              open. Plain CSS: framer-motion's layout engine would put ~44 kB
+              on every first visit for this alone. */}
+          {pill && (
+            <li
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 rounded-lg bg-mandi-500/10 ring-1 ring-inset ring-mandi-500/25 transition-[left,width] duration-300 ease-smooth dark:bg-mandi-400/10"
+              style={{ left: pill.left, width: pill.width }}
+            />
+          )}
           {LINKS.map((link) => (
             <li key={link.to}>
               <NavLink to={link.to} end={link.end} className={linkClass}>
-                {({ isActive }) => (
-                  <>
-                    {link.label}
-                    {isActive && (
-                      <span className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-mandi-500" />
-                    )}
-                  </>
-                )}
+                {link.label}
               </NavLink>
             </li>
           ))}
@@ -107,10 +129,26 @@ export default function Navbar() {
           <button
             type="button"
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            className="btn-ghost h-9 w-9 p-0"
+            className="btn-ghost relative h-9 w-9 overflow-hidden p-0"
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           >
-            <span aria-hidden="true">{theme === 'dark' ? '☀️' : '🌙'}</span>
+            {/* The sun sets as the moon rises, and back. */}
+            <span
+              aria-hidden="true"
+              className={`absolute transition-all duration-500 ease-smooth ${
+                theme === 'dark' ? 'rotate-0 scale-100 opacity-100' : '-rotate-90 scale-0 opacity-0'
+              }`}
+            >
+              ☀️
+            </span>
+            <span
+              aria-hidden="true"
+              className={`absolute transition-all duration-500 ease-smooth ${
+                theme === 'dark' ? 'rotate-90 scale-0 opacity-0' : 'rotate-0 scale-100 opacity-100'
+              }`}
+            >
+              🌙
+            </span>
           </button>
 
           {isAuthenticated ? (
@@ -149,14 +187,20 @@ export default function Navbar() {
         </div>
       </nav>
 
+      {/* How far down the page you are: a thin furrow that fills as you read. */}
+      <div
+        aria-hidden="true"
+        className="scroll-progress absolute inset-x-0 bottom-0 h-0.5 bg-gradient-to-r from-mandi-500 via-harvest-400 to-mandi-500"
+      />
+
       {open && (
         <div
           id="mobile-nav"
-          className="border-t bg-[rgb(var(--surface))] px-4 pb-4 pt-2 lg:hidden"
+          className="animate-page-in border-t bg-[rgb(var(--surface))] px-4 pb-4 pt-2 lg:hidden"
         >
           <ul className="space-y-0.5">
-            {LINKS.map((link) => (
-              <li key={link.to}>
+            {LINKS.map((link, index) => (
+              <li key={link.to} className="animate-pop-in" style={{ animationDelay: `${index * 35}ms` }}>
                 <NavLink
                   to={link.to}
                   end={link.end}

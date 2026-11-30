@@ -1,5 +1,5 @@
 import { Component, Suspense, lazy } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 
 import Footer from './components/Footer.jsx';
 import Navbar from './components/Navbar.jsx';
@@ -81,8 +81,19 @@ class RouteErrorBoundary extends Component {
   }
 }
 
+// While a page's code arrives: a seedling pushing up, not a spinner.
 const PageFallback = () => (
-  <div className="p-12 text-center text-sm opacity-60">Loading… लोड हो रहा है…</div>
+  <div className="flex flex-col items-center gap-3 p-16 text-sm" role="status">
+    <svg aria-hidden="true" width="44" height="52" viewBox="0 0 44 52">
+      <path d="M4 50 H40" className="stroke-harvest-600/60" strokeWidth="3" strokeLinecap="round" />
+      <g className="origin-base animate-grow">
+        <path d="M22 50 V22" className="stroke-mandi-600" strokeWidth="3" strokeLinecap="round" />
+        <path d="M22 30 C10 30 6 20 6 14 C16 14 22 20 22 30 Z" className="fill-mandi-500" />
+        <path d="M22 24 C34 24 38 14 38 8 C28 8 22 14 22 24 Z" className="fill-mandi-400" />
+      </g>
+    </svg>
+    <span className="opacity-60">Loading… लोड हो रहा है…</span>
+  </div>
 );
 
 function RequireAuth({ children }) {
@@ -94,12 +105,15 @@ function RequireAuth({ children }) {
 }
 
 export default function App() {
+  const location = useLocation();
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
       <main className="flex-1">
         <RouteErrorBoundary>
           <Suspense fallback={<PageFallback />}>
+          {/* Keyed by page, so each page arrives with a short rise. */}
+          <div key={location.pathname} className="animate-page-in">
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/chat" element={<ChatPage />} />
@@ -119,6 +133,7 @@ export default function App() {
             />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </div>
           </Suspense>
         </RouteErrorBoundary>
       </main>

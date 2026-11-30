@@ -1,5 +1,3 @@
-import { motion } from 'framer-motion';
-
 /**
  * Confidence indicator (§4.8) — a speedometer-style arc.
  *
@@ -28,12 +26,11 @@ export default function ConfidenceBar({ score = 0, label = 'Confidence', compact
     return (
       <div className="flex items-center gap-2" data-testid="confidence-compact">
         <div className="h-2 w-24 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
-          <motion.div
-            className="h-full rounded-full"
-            style={{ backgroundColor: color }}
-            initial={{ width: 0 }}
-            animate={{ width: `${percent}%` }}
-            transition={{ duration: 0.6, ease: 'easeOut' }}
+          {/* Grows in with CSS from its real width, so a stalled animation
+              can never leave the bar empty. */}
+          <div
+            className="h-full origin-left animate-[bar-grow_0.7s_cubic-bezier(0.22,1,0.36,1)] rounded-full"
+            style={{ width: `${percent}%`, backgroundColor: color }}
           />
         </div>
         <span className="text-xs font-semibold" style={{ color }}>
@@ -54,28 +51,36 @@ export default function ConfidenceBar({ score = 0, label = 'Confidence', compact
           strokeLinecap="round"
           className="text-black/10 dark:text-white/10"
         />
-        <motion.path
+        <path
           d="M 18 74 A 52 52 0 0 1 122 74"
           fill="none"
           stroke={color}
           strokeWidth="12"
           strokeLinecap="round"
           strokeDasharray={circumference}
-          initial={{ strokeDashoffset: circumference }}
-          animate={{ strokeDashoffset: circumference - filled }}
-          transition={{ duration: 0.8, ease: 'easeOut' }}
+          strokeDashoffset={circumference - filled}
+          style={{
+            '--gauge-from': circumference,
+            animation: 'gauge-fill 0.9s cubic-bezier(0.22, 1, 0.36, 1)',
+          }}
         />
-        <text
-          x="70"
-          y="66"
-          textAnchor="middle"
-          className="fill-current text-2xl font-bold"
-          style={{ fill: color }}
+        {/* A needle that swings up to the score, like a speedometer. */}
+        <g
+          style={{
+            transformBox: 'view-box',
+            transformOrigin: '70px 74px',
+            transform: `rotate(${clamped * 180 - 90}deg)`,
+            animation: 'needle-swing 1s cubic-bezier(0.34, 1.56, 0.64, 1)',
+          }}
         >
-          {percent}%
-        </text>
+          <line x1="70" y1="74" x2="70" y2="38" stroke={color} strokeWidth="3" strokeLinecap="round" />
+        </g>
+        <circle cx="70" cy="74" r="5" fill={color} />
       </svg>
       <figcaption className="-mt-1 text-center">
+        <p className="text-2xl font-bold tabular-nums" style={{ color }}>
+          {percent}%
+        </p>
         <p className="text-sm font-semibold" style={{ color }}>
           {en}
         </p>

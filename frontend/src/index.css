@@ -217,8 +217,252 @@
   }
 }
 
+/* --------------------------------------------------------------------------
+   Motion system. Rules it follows:
+   - every animation rests on a visible state, so nothing is hidden if it never
+     runs (reduced motion, a throttled background tab, a crawler);
+   - only transform and opacity move, which the compositor handles cheaply;
+   - decorative loops pause while their section is off screen (.motion-paused);
+   - scroll-driven effects are progressive: without support, content is static.
+   -------------------------------------------------------------------------- */
+@layer utilities {
+  .motion-paused,
+  .motion-paused * {
+    animation-play-state: paused !important;
+  }
+
+  /* SVG parts that turn about their own base, like a wheat stalk in wind. */
+  .origin-base {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+  }
+
+  .origin-center-box {
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+  }
+
+  /* A diagonal glint that sweeps across on hover. */
+  .shine-on-hover {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  .shine-on-hover::after {
+    content: '';
+    position: absolute;
+    inset: -20% auto -20% 0;
+    width: 45%;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.38), transparent);
+    transform: translateX(-120%) skewX(-18deg);
+  }
+
+  .shine-on-hover:hover::after,
+  .shine-on-hover:focus-visible::after {
+    animation: shine 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* A soft light that follows the pointer across a card (--mx/--my set in JS). */
+  .spotlight {
+    position: relative;
+  }
+
+  .spotlight::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    background: radial-gradient(
+      20rem circle at var(--mx, 50%) var(--my, 50%),
+      rgb(34 197 94 / 0.13),
+      transparent 45%
+    );
+  }
+
+  .spotlight:hover::before {
+    opacity: 1;
+  }
+
+  /* A rotating gradient ring, for the one card that deserves it. Drawn on
+     ::after (cards use ::before for the spotlight) and masked to a 2px band,
+     so it frames the card without ever covering what is in it. */
+  .ring-glow {
+    position: relative;
+  }
+
+  .ring-glow::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    padding: 2px;
+    border-radius: calc(1rem + 2px);
+    pointer-events: none;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    background: conic-gradient(
+      from var(--ring-angle, 0deg),
+      #22c55e,
+      #fcd34d,
+      #16a34a,
+      #f59e0b,
+      #22c55e
+    );
+    animation: ring-spin 5s linear infinite;
+  }
+
+  /* Hidden unless scroll timelines exist, where it tracks reading progress. */
+  .scroll-progress {
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+}
+
+@property --ring-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes ring-spin {
+  to {
+    --ring-angle: 360deg;
+  }
+}
+
+/* "Ask in हिंदी … English": hold each name, then roll to the next. */
+@keyframes lang-cycle {
+  0.00%, 11.14% { transform: translateY(-0em); }
+  14.29%, 25.43% { transform: translateY(-2em); }
+  28.57%, 39.71% { transform: translateY(-4em); }
+  42.86%, 54.00% { transform: translateY(-6em); }
+  57.14%, 68.29% { transform: translateY(-8em); }
+  71.43%, 82.57% { transform: translateY(-10em); }
+  85.71%, 96.86% { transform: translateY(-12em); }
+  100% { transform: translateY(-14em); }
+}
+
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes gauge-fill {
+  from {
+    stroke-dashoffset: var(--gauge-from);
+  }
+}
+
+@keyframes needle-swing {
+  from {
+    transform: rotate(-90deg);
+  }
+}
+
+@keyframes sink {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(3px);
+  }
+}
+
+/* Wind across the wheat: each strip bends about its base, out of step. */
+.field-strip {
+  transform-origin: 50% 100%;
+  animation: wind 5.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes wind {
+  0%,
+  100% {
+    transform: skewX(-3deg);
+  }
+  50% {
+    transform: skewX(3deg);
+  }
+}
+
+@keyframes flap {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.35);
+  }
+}
+
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.98);
+  }
+}
+
+@keyframes reveal-bar {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes reveal-draw {
+  from {
+    stroke-dashoffset: var(--path-length, 1000);
+  }
+}
+
+@keyframes scroll-progress {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  .reveal {
+    animation: reveal-up linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 55%;
+  }
+
+  .reveal-bar {
+    transform-origin: left;
+    animation: reveal-bar linear both;
+    animation-timeline: view();
+    animation-range: entry 20% cover 45%;
+  }
+
+  .reveal-draw {
+    stroke-dasharray: var(--path-length, 1000);
+    animation: reveal-draw linear both;
+    animation-timeline: view();
+    animation-range: entry 10% cover 55%;
+  }
+
+  .scroll-progress {
+    animation: scroll-progress linear both;
+    animation-timeline: scroll(root);
+  }
+}
+
 /* Respect a reader who has asked the OS to reduce motion. */
 @media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .reveal-bar,
+  .reveal-draw,
+  .ring-glow::after {
+    animation: none !important;
+  }
+
   html { scroll-behavior: auto; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

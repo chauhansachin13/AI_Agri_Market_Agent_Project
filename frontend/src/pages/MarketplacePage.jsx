@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { resetTilt, tiltCard } from '../components/motion/pointer.js';
 import { CropSelect } from '../components/Pickers.jsx';
 import useCatalog from '../hooks/useCatalog.js';
 import * as api from '../services/api.js';
@@ -30,8 +31,10 @@ function AskVsMandi({ ask, reference }) {
 function ListingCard({ listing, onSelect, index }) {
   return (
     <article
-      className="surface card-hover animate-fade-up p-4"
+      className="surface card-hover spotlight animate-pop-in p-4 transition-transform duration-200 ease-out"
       style={{ animationDelay: `${Math.min(index * 45, 300)}ms` }}
+      onPointerMove={tiltCard}
+      onPointerLeave={resetTilt}
       data-testid="listing-card"
     >
       <header className="flex items-start justify-between gap-2">
@@ -275,7 +278,10 @@ export default function MarketplacePage() {
           {status === 'loading' && <p className="muted text-sm">Loading…</p>}
 
           {status === 'ready' && listings.length === 0 && (
-            <p className="surface p-6 text-center text-sm muted">
+            <p className="surface animate-pop-in p-8 text-center text-sm muted">
+              <span aria-hidden="true" className="mb-3 block animate-float text-4xl">
+                🧺
+              </span>
               No produce listed yet for this filter.
               <span lang="hi" className="mt-1 block">
                 अभी कोई फसल सूची में नहीं है।
