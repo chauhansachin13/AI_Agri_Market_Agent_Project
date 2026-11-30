@@ -1,5 +1,5 @@
-import { Component, Suspense, lazy } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Component, Suspense, lazy, useEffect } from 'react';
+import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 
 import BottomNav from './components/BottomNav.jsx';
 import Footer from './components/Footer.jsx';
@@ -100,8 +100,18 @@ function RequireAuth({ children }) {
   return isAuthenticated ? children : <Navigate to="/login" replace />;
 }
 
+// A new page opens at its top, as an app's screens do. Going back keeps the
+// place the browser remembered.
+function useScrollToTop() {
+  const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+  useEffect(() => {
+    if (navigationType !== 'POP') window.scrollTo(0, 0);
+  }, [pathname, navigationType]);
+}
+
 export default function App() {
-  const location = useLocation();
+  useScrollToTop();
   return (
     // On phones the floating bottom bar would cover the last few lines, so
     // every page ends above it.
@@ -110,8 +120,6 @@ export default function App() {
       <main className="flex-1">
         <RouteErrorBoundary>
           <Suspense fallback={<PageFallback />}>
-          {/* Keyed by page, so each page arrives with a short rise. */}
-          <div key={location.pathname} className="animate-page-in">
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/chat" element={<ChatPage />} />
@@ -131,7 +139,6 @@ export default function App() {
             />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-          </div>
           </Suspense>
         </RouteErrorBoundary>
       </main>

@@ -39,7 +39,7 @@ export default function WeatherCard({ weather, language = 'hi' }) {
   const summary = language === 'en' ? weather.summary : weather.summary_hi || weather.summary;
 
   return (
-    <section className="surface animate-fade-up p-4" data-testid="weather-card">
+    <section className="surface p-4" data-testid="weather-card">
       <header className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <WeatherIcon kind={weather.supply_risk} />

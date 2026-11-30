@@ -77,17 +77,8 @@ export default {
       boxShadow: {
         card: '0 1px 2px rgb(18 26 38 / 0.06)',
         lift: '0 4px 12px rgb(18 26 38 / 0.10)',
-        glow: '0 1px 2px rgb(18 26 38 / 0.06)',
       },
       keyframes: {
-        'fade-up': {
-          from: { opacity: '0', transform: 'translateY(8px)' },
-          to: { opacity: '1', transform: 'translateY(0)' },
-        },
-        'page-in': {
-          from: { opacity: '0' },
-          to: { opacity: '1' },
-        },
         // The ring around the mic while it is listening, as Android draws it.
         'pulse-ring': {
           '0%': { transform: 'scale(0.9)', opacity: '0.7' },
@@ -96,10 +87,6 @@ export default {
         },
       },
       animation: {
-        // No fill mode: the resting state is visible, so if the animation never
-        // runs the content is simply there.
-        'fade-up': 'fade-up 0.25s ease-out',
-        'page-in': 'page-in 0.2s ease-out',
         'pulse-ring': 'pulse-ring 1.6s cubic-bezier(0.24, 0, 0.38, 1) infinite',
       },
       transitionTimingFunction: {
