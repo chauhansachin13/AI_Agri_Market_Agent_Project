@@ -11,6 +11,28 @@ function concreteLanguage(code) {
   return code && code !== 'auto' ? code : null;
 }
 
+const INTENTS = new Set(['price_query', 'buyer_search', 'sell_advice', 'trend_analysis']);
+
+/**
+ * What the previous answer was about, sent back by the client so a follow-up
+ * ("should I sell?") can leave the crop and place unsaid. Only these fields
+ * pass, as short strings, and only a known intent: the AI service rejects a
+ * whole request over one bad field, and it fills gaps with these values, so
+ * nothing else may reach it.
+ */
+function conversationContext(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const context = {};
+  for (const field of ['crop', 'state', 'district']) {
+    const value = raw[field];
+    if (typeof value === 'string' && value.trim() && value.length <= 80) {
+      context[field] = value.trim();
+    }
+  }
+  if (INTENTS.has(raw.intent)) context.intent = raw.intent;
+  return Object.keys(context).length ? context : null;
+}
+
 /**
  * Submit a farmer query.
  *
@@ -38,6 +60,7 @@ queriesRouter.post(
       pincode: pincode || profile.pincode || null,
       ip_address: req.ip,
       session_id: sessionId || null,
+      context: conversationContext(req.body?.context),
       // An explicit 'auto' means the farmer asked for detection, so the stored
       // profile preference must not quietly override it. A stored 'auto' is
       // the same request, and is never forwarded: the AI service accepts only
@@ -61,10 +84,12 @@ queriesRouter.post(
       sessionId: sessionId || null,
       text: String(query).trim(),
       intent: response.intent,
+      // Where the answer was about, which a follow-up may have carried over,
+      // falling back to the profile for older AI-service responses.
       entities: {
         crop: response.crop,
-        state: profile.state,
-        district: profile.district,
+        state: response.state || profile.state,
+        district: response.district || profile.district,
       },
       englishAnswer: response.english_answer,
       hindiAnswer: response.hindi_answer,
