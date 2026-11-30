@@ -16,10 +16,13 @@ supports them, so "टमाटर सस्ता क्यों हो गय
 
 from __future__ import annotations
 
+import ipaddress
 import math
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 
+from ..config import get_settings
 from ..schemas import GeoPoint, LocationContext
 from . import gazetteer
 from .lexicon import DISTRICT_CENTROIDS, PINCODE_PREFIXES, STATE_DISTRICTS, pincode_state
@@ -231,16 +234,35 @@ def from_coordinates(point: GeoPoint | None, max_km: float = 250.0) -> LocationC
 
 
 def from_ip(ip_address: str | None) -> LocationContext | None:
-    """Coarse IP-based geolocation.
+    """Coarse IP-based geolocation, only where the deployment opts in.
 
-    Public geo-IP lookups are a paid network dependency, so the offline path
-    resolves only the private/loopback case and otherwise declines to guess —
-    reporting a low confidence is more useful than fabricating a district.
+    A lookup sends the farmer's IP address to a third-party service, and the
+    free one rate-limits (HTTP 429), so it is off unless ``IP_GEOLOCATION=1``,
+    never tried offline, and never tried for an address no service can place:
+    loopback (including IPv6 ``::1``), private, link-local and carrier-grade
+    NAT ranges. Reporting a low confidence is more useful than a slow guess.
     """
     if not ip_address:
         return None
-    if ip_address.startswith(("10.", "192.168.", "127.", "172.16.")):
+    settings = get_settings()
+    if settings.offline_mode or not settings.ip_geolocation:
         return None
+    try:
+        address = ipaddress.ip_address(ip_address.split("%", 1)[0])
+    except ValueError:
+        return None
+    mapped = getattr(address, "ipv4_mapped", None)  # "::ffff:203.0.113.9"
+    if mapped is not None:
+        address = mapped
+    if not address.is_global:
+        return None
+    found = _lookup_ip(str(address))
+    return found.model_copy() if found is not None else None
+
+
+@lru_cache(maxsize=512)
+def _lookup_ip(ip_address: str) -> LocationContext | None:
+    """One lookup per address per process: a question is resolved twice."""
     try:  # pragma: no cover - optional network dependency
         import httpx
 

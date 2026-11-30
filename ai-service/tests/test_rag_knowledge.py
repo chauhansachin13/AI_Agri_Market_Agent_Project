@@ -307,3 +307,39 @@ def test_a_weather_question_is_answered_with_the_forecast(orchestrator):
     # Offline the forecast is the seasonal climatology, and it must say so.
     assert weather.authority == "estimate" and "not a live forecast" in weather.source
 
+
+# --- locating by IP ----------------------------------------------------------
+@pytest.mark.parametrize(
+    "address", ["::1", "::ffff:127.0.0.1", "127.0.0.1", "10.1.2.3", "172.20.0.5",
+                "192.168.1.9", "100.64.0.7", "fe80::1%en0", "not-an-ip"],
+)
+def test_ip_lookup_never_leaves_the_machine_for_local_addresses(monkeypatch, address):
+    import httpx
+
+    from app.config import get_settings
+    from app.nlp import location
+
+    def refuse(*_args, **_kwargs):
+        raise AssertionError("no address that is not public may be sent out")
+
+    monkeypatch.setattr(httpx, "get", refuse)
+    monkeypatch.setenv("OFFLINE_MODE", "0")
+    monkeypatch.setenv("IP_GEOLOCATION", "1")
+    get_settings.cache_clear()
+    assert location.from_ip(address) is None
+
+
+def test_ip_lookup_is_opt_in(monkeypatch):
+    import httpx
+
+    from app.config import get_settings
+    from app.nlp import location
+
+    def refuse(*_args, **_kwargs):
+        raise AssertionError("IP geolocation must be switched on before it is used")
+
+    monkeypatch.setattr(httpx, "get", refuse)
+    monkeypatch.setenv("OFFLINE_MODE", "0")
+    monkeypatch.delenv("IP_GEOLOCATION", raising=False)
+    get_settings.cache_clear()
+    assert location.from_ip("203.0.113.9") is None

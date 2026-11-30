@@ -58,6 +58,8 @@ class Settings:
     http_timeout_seconds: float = 10.0
     http_max_retries: int = 3
     agmarknet_record_limit: int = 50
+    # Locating a farmer by IP sends the address to a third party: opt-in only.
+    ip_geolocation: bool = False
 
     # --- RAG (Chapter 4.5) ---------------------------------------------------
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
@@ -101,6 +103,7 @@ def get_settings() -> Settings:
         http_timeout_seconds=_env_float("HTTP_TIMEOUT_SECONDS", 10.0),
         http_max_retries=_env_int("HTTP_MAX_RETRIES", 3),
         agmarknet_record_limit=_env_int("AGMARKNET_RECORD_LIMIT", 50),
+        ip_geolocation=_env_flag("IP_GEOLOCATION", False),
         rag_top_k=_env_int("RAG_TOP_K", 5),
         offline_mode=_env_flag("OFFLINE_MODE", False),
         cors_origins=tuple(o.strip() for o in origins.split(",")) if origins
