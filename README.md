@@ -49,6 +49,16 @@ before any fix was made against it, this version gets **85%** — crop 97%,
 district 95.5%, intent 94% — and an Accuracy page in the app shows every figure
 with how it was measured. See [docs/ACCURACY.md](docs/ACCURACY.md).
 
+**It answers the question that was asked.** "What is the MSP of wheat?",
+"when is onion cheapest?", "how do I store potatoes?" and "will it rain in
+Pune this week?" each get the fact — from a knowledge base of 116 cards
+written in all seven languages, or a live Open-Meteo forecast — instead of a
+mandi rate nobody asked for. A question with no crop gets crop buttons, not a
+guess; every answer lists its sources, marked official or estimate, and offers
+one-tap follow-ups that remember the crop and place. On 148 blind questions,
+scored once, the original system answered **14.9%** correctly and this one
+**74.3%**.
+
 **It runs without any API keys.** With no credentials configured the service
 still executes the complete pipeline — deterministic tool orchestration, a
 384-dimensional hashing encoder in place of the transformer, a bundled
@@ -214,6 +224,14 @@ Plus things the report does not mention but a farmer needs:
   questions, passages about the asked crop rose from 35% to 100%.
 - **A forecaster tuned per series**, with a calibrated interval, evaluated on
   600 forecasts across a whole year rather than on one date.
+- **Answers about MSP, seasons, storage, mandi charges and the weather.** A
+  knowledge base (support prices with the Cabinet decision behind each, a
+  seasonal pattern for every crop, 22 guides) behind hybrid BM25 + dense
+  retrieval, and an answer plan that asks for a missing crop instead of
+  guessing. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#answering-knowledge-questions).
+- **A conversation, not one-off questions.** Follow-up buttons ("Sell or
+  wait?", "Best month to sell") and typed follow-ups keep the crop and place
+  of the answer before; a pill shows what is being carried, and ✕ drops it.
 
 - **Price alerts.** A standing watch — "tell me when wheat in Patna reaches
   ₹2,600" — evaluated against the cached feed, so nobody has to check the board
@@ -413,9 +431,9 @@ cd ai-service && .venv/bin/python -m eval.run_eval     # accuracy report
 The suites run fully offline — no API keys, no database, no network.
 
 ```bash
-cd ai-service && .venv/bin/python -m pytest tests/ -q   # 395 tests
-cd backend    && npm test                               # 135 tests
-cd frontend   && npm test                               # 44 tests
+cd ai-service && .venv/bin/python -m pytest tests/ -q   # 646 tests
+cd backend    && npm test                               # 147 tests
+cd frontend   && npm test                               # 57 tests
 ```
 
 ### What the accuracy harness measures
@@ -436,6 +454,12 @@ intent 94%, language 97%. Each holdout was scored once before anything was
 fixed against it; both include crops and market towns deliberately left out
 (mushroom, makhana, Tiptur) so the figure shows real coverage limits.
 
+| Knowledge-base RAG (148 blind questions, first run) | Original system | This version |
+|---|---|---|
+| Whole answer right | 14.9% | **74.3%** |
+| MSP, season, storage… questions answered with the fact | 2.9% | **68.6%** |
+| Answering card found first (hybrid BM25 + dense + topic) | — | **85.7%** |
+
 | Other measures | Before | Now |
 |---|---|---|
 | RAG passages about the asked crop (blind set) | 34.9% | **100%** |
@@ -454,9 +478,9 @@ fixed against it; both include crops and market towns deliberately left out
 - **The forecast is measured on the bundled reference series**, which are
   smoother than real mandi prices. The comparison with the naive forecast on the
   same series is the meaningful number; the harness prints this warning itself.
-- **A holdout stops being unseen once it is fixed against.** v1 and v2 have
-  both been fixed against since their first runs; the next unseen figure needs
-  a new holdout.
+- **A holdout stops being unseen once it is fixed against.** v1, v2 and the
+  RAG holdout have all been fixed against since their first runs; the next
+  unseen figure needs a new holdout.
 
 Floors are pinned as tests (`tests/test_accuracy.py`,
 `tests/test_india_coverage.py`) and run in CI, so a regression fails the build.
@@ -511,8 +535,11 @@ model is no better than a naive guess. See
 - The commodity table covers 73 of the 300+ commodities Agmarknet lists, and
   the gazetteer the market towns farmers name most; anything else falls back to
   the district or state, or to no crop.
-- Romanised Hindi with no function word ("jalandhar aloo mandi rate") is read
-  as English, and answered in English.
+- Romanised Hindi whose only Hindi words are crop names ("jalandhar aloo
+  mandi rate") is read as English, and answered in English: Indian English
+  uses those names too.
+- The knowledge base is hand-written: support prices need one new row per crop
+  when the Cabinet announces them, and its figures are only as current as that.
 - Agmarknet data freshness varies by state, lagging 24–48 hours in some. The UI
   labels record age, but cannot correct it.
 - The forecaster sees only price history. Arrival volumes, MSP announcements and

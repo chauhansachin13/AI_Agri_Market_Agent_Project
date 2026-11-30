@@ -1,6 +1,6 @@
 {
   "current": {
-    "generated": "2026-11-03",
+    "generated": "2026-11-30",
     "coverage": {
       "crops": 73,
       "states": 32,
@@ -27,10 +27,10 @@
       },
       "holdout-v1": {
         "n": 141,
-        "query_accuracy": 0.965,
+        "query_accuracy": 0.972,
         "intent_accuracy": 1.0,
         "crop_accuracy": 0.986,
-        "language_accuracy": 0.986,
+        "language_accuracy": 0.993,
         "location_accuracy": 0.99
       },
       "holdout": {
@@ -58,6 +58,42 @@
     "grounding": {
       "grounded_rate": 1.0,
       "leaked": 0.0
+    },
+    "rag": {
+      "dev": {
+        "n": 164,
+        "answer_accuracy": 1.0,
+        "knowledge_accuracy": 1.0,
+        "abstention_accuracy": 1.0,
+        "answer_language_accuracy": 1.0,
+        "mode_accuracy": 1.0,
+        "topic_accuracy": 1.0,
+        "lead_accuracy": 1.0,
+        "retrieval_hit1": 1.0,
+        "retrieval_hit3": 1.0,
+        "retrieval_mrr": 1.0,
+        "retrieval_hit1_dense": 0.214,
+        "retrieval_hit1_lexical": 0.748,
+        "retrieval_hit1_hybrid": 0.756,
+        "hijacked": 0
+      },
+      "former_holdout": {
+        "n": 148,
+        "answer_accuracy": 1.0,
+        "knowledge_accuracy": 1.0,
+        "abstention_accuracy": 1.0,
+        "answer_language_accuracy": 1.0,
+        "mode_accuracy": 1.0,
+        "topic_accuracy": 1.0,
+        "lead_accuracy": 1.0,
+        "retrieval_hit1": 1.0,
+        "retrieval_hit3": 1.0,
+        "retrieval_mrr": 1.0,
+        "retrieval_hit1_dense": 0.217,
+        "retrieval_hit1_lexical": 0.726,
+        "retrieval_hit1_hybrid": 0.698,
+        "hijacked": 0
+      }
     }
   },
   "history": {
@@ -128,6 +164,37 @@
       "mape": 0.96,
       "win_rate": 0.822,
       "interval_coverage": 0.984
+    },
+    "rag": {
+      "measured": "2026-11-28",
+      "note": "The RAG holdout (148 questions) was written before it was run, then scored once, untouched. Everything fixed after that run is development data.",
+      "first_unseen_run": {
+        "n": 148,
+        "answer_accuracy": 0.743,
+        "knowledge_accuracy": 0.686,
+        "answer_language_accuracy": 0.953,
+        "mode_accuracy": 0.757,
+        "topic_accuracy": 0.75,
+        "lead_accuracy": 0.695,
+        "retrieval_hit1": 0.857,
+        "retrieval_hit3": 0.914,
+        "retrieval_mrr": 0.894,
+        "retrieval_hit1_dense": 0.219,
+        "retrieval_hit1_lexical": 0.695,
+        "retrieval_hit1_hybrid": 0.676
+      },
+      "original_system": {
+        "note": "Commit cbf20de, before the knowledge base, on the same questions.",
+        "dev": {
+          "n": 164,
+          "answer_accuracy": 0.104
+        },
+        "holdout": {
+          "n": 148,
+          "answer_accuracy": 0.149,
+          "knowledge_accuracy": 0.029
+        }
+      }
     }
   }
 }

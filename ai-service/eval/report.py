@@ -22,6 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ.setdefault("OFFLINE_MODE", "1")
 
+from eval import rag_eval  # noqa: E402
 from eval.run_eval import (  # noqa: E402
     case_set,
     evaluate_forecast,
@@ -56,6 +57,51 @@ def _coverage() -> dict:
     }
 
 
+# Retrieval-augmented answering, as first measured. None of this can be
+# recomputed: the first run of a blind set happens once, and the original
+# system is commit cbf20de, scored on a worktree with `--answers-only`.
+RAG_HISTORY = {
+    "measured": "2026-11-28",
+    "note": (
+        "The RAG holdout (148 questions) was written before it was run, then scored once, "
+        "untouched. Everything fixed after that run is development data."
+    ),
+    "first_unseen_run": {
+        "n": 148,
+        "answer_accuracy": 0.743,
+        "knowledge_accuracy": 0.686,
+        "answer_language_accuracy": 0.953,
+        "mode_accuracy": 0.757,
+        "topic_accuracy": 0.75,
+        "lead_accuracy": 0.695,
+        "retrieval_hit1": 0.857,
+        "retrieval_hit3": 0.914,
+        "retrieval_mrr": 0.894,
+        "retrieval_hit1_dense": 0.219,
+        "retrieval_hit1_lexical": 0.695,
+        "retrieval_hit1_hybrid": 0.676,
+    },
+    "original_system": {
+        "note": "Commit cbf20de, before the knowledge base, on the same questions.",
+        "dev": {"n": 164, "answer_accuracy": round(17 / 164, 3)},
+        "holdout": {"n": 148, "answer_accuracy": 0.149, "knowledge_accuracy": 0.029},
+    },
+}
+
+
+def _rag(name: str) -> dict:
+    cases = rag_eval.case_set(name)
+    metrics = _quiet(rag_eval.evaluate_answers, cases)
+    metrics.update(_quiet(rag_eval.evaluate_routing, cases))
+    metrics.update(_quiet(rag_eval.evaluate_retrieval, cases))
+    skip = {"answers_n", "retrieval_n", "hijacked"}
+    return {
+        "n": len(cases),
+        **{key: round(value, 3) for key, value in metrics.items() if key not in skip},
+        "hijacked": int(metrics["hijacked"]),
+    }
+
+
 def build() -> dict:
     nlp = {}
     for name in ("dataset", "challenge", "holdout-v1", "holdout"):
@@ -73,12 +119,17 @@ def build() -> dict:
         "retrieval": {k.removeprefix("retrieval_"): round(v, 3) for k, v in retrieval.items()},
         "forecast": {k.removeprefix("forecast_"): round(v, 3) for k, v in forecast.items()},
         "grounding": {k: round(v, 3) for k, v in grounding.items()},
+        # The holdout here is the former blind set: fixed against since its
+        # first run, so it is development data now (see history.rag).
+        "rag": {"dev": _rag("dev"), "former_holdout": _rag("holdout")},
     }
 
 
 def main() -> int:
     previous = json.loads(REPORT_PATH.read_text()) if REPORT_PATH.exists() else {}
-    report = {"current": build(), "history": previous.get("history", {})}
+    history = previous.get("history", {})
+    history.setdefault("rag", RAG_HISTORY)
+    report = {"current": build(), "history": history}
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
     REPORT_PATH.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
     print(f"wrote {REPORT_PATH}")

@@ -17,6 +17,41 @@ const RETRIEVAL_FIELDS = [
   ['place_precision', 'Price history from the asked place'],
 ];
 
+const RAG_FIELDS = [
+  ['answer_accuracy', 'Whole answer right', 'पूरा जवाब सही'],
+  ['knowledge_accuracy', 'MSP, season, storage… answered with the fact', 'सवाल का तथ्य मिला'],
+  ['answer_language_accuracy', 'Answered in the language asked', 'उसी भाषा में जवाब'],
+];
+
+const ABLATION = [
+  ['retrieval_hit1_dense', 'Dense vectors only'],
+  ['retrieval_hit1_lexical', 'BM25 keywords only'],
+  ['retrieval_hit1_hybrid', 'Hybrid: BM25 + dense'],
+  ['retrieval_hit1', 'Hybrid + detected topic'],
+];
+
+/** One bar per variant, on the same 0–100% scale. */
+function Bars({ rows }) {
+  return (
+    <div className="space-y-2">
+      {rows.map(([label, value, best]) => (
+        <div key={label}>
+          <div className="flex items-baseline justify-between gap-3 text-sm">
+            <span className={best ? 'font-semibold' : ''}>{label}</span>
+            <span className="tabular-nums">{percent(value)}</span>
+          </div>
+          <div className="mt-1 h-1.5 rounded-full bg-soil-100 dark:bg-soil-800" aria-hidden="true">
+            <div
+              className={`h-1.5 rounded-full ${best ? 'bg-mandi-500' : 'bg-soil-400'}`}
+              style={{ width: `${value * 100}%` }}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** Two bars on one scale: before in grey, after in green. */
 function Comparison({ label, hint, before, after }) {
   return (
@@ -83,6 +118,8 @@ export default function AccuracyPage() {
   const coverage = current.coverage || {};
   const forecast = current.forecast || {};
   const forecastBefore = history.forecast_before || {};
+  const rag = history.rag;
+  const ragNow = current.rag || {};
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-10">
@@ -152,6 +189,47 @@ export default function AccuracyPage() {
             {current.nlp?.challenge?.n} questions went from{' '}
             {percent(history.original_parser.challenge.query_accuracy)} to{' '}
             {percent(current.nlp.challenge.query_accuracy)}.
+          </p>
+        </Section>
+      )}
+
+      {rag?.first_unseen_run && (
+        <Section
+          eyebrow={`Unseen questions · ${rag.first_unseen_run.n} questions in 7 languages`}
+          title="Was the farmer told what they asked?"
+          hi="क्या किसान को वही बताया गया जो उसने पूछा?"
+        >
+          <Legend before="Original system" after="Knowledge base + answer plan, first run" />
+          <div className="mt-2 divide-y">
+            {RAG_FIELDS.map(([key, label, hint]) => (
+              <Comparison
+                key={key}
+                label={label}
+                hint={hint}
+                before={rag.original_system.holdout[key] ?? rag.first_unseen_run[key]}
+                after={rag.first_unseen_run[key]}
+              />
+            ))}
+          </div>
+          <h3 className="mt-6 text-sm font-semibold">
+            Finding the card that answers it — first in the list (Hit@1)
+          </h3>
+          <div className="mt-3">
+            <Bars
+              rows={ABLATION.map(([key, label]) => [
+                label, rag.first_unseen_run[key], key === 'retrieval_hit1',
+              ])}
+            />
+          </div>
+          <p className="muted mt-4 text-xs leading-relaxed">
+            The original system answered a question about the support price, the season or
+            storage with a mandi rate. These {rag.first_unseen_run.n} questions were written
+            before the new system saw them and scored once. Everything fixed after that run is
+            development data: the same questions now score{' '}
+            {percent(ragNow.former_holdout?.answer_accuracy ?? 0)}, and the{' '}
+            {ragNow.dev?.n} development questions{' '}
+            {percent(ragNow.dev?.answer_accuracy ?? 0)} (the original system:{' '}
+            {percent(rag.original_system.dev.answer_accuracy)}).
           </p>
         </Section>
       )}

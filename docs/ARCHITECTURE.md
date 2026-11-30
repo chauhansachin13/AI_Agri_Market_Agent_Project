@@ -54,6 +54,66 @@ Both modes call the same `Tool` objects. That is the point: the offline
 pipeline is not a mock, it exercises the production tool implementations, so
 the tests cover the code the live agent actually runs.
 
+## Answering knowledge questions
+
+A price is not the answer to every question. "What is the MSP of wheat?",
+"when is onion cheapest?" and "how do I store potatoes?" each want a fact, and
+the service answers them from a knowledge base rather than with a mandi rate.
+
+```
+question ─▶ parse (language, crop, place, intent)
+         ─▶ carry over crop / place / intent from the previous answer, if it left them out
+         ─▶ topic (msp, season, storage, procurement, charges, weather, …)
+         ─▶ hybrid retrieval over the cards ─▶ answer plan ─▶ evidence ─▶ answer parts
+```
+
+**Knowledge base** (`app/rag/knowledge/`): 116 cards, each data plus a
+renderer, written out in all seven languages so a Tamil question can find a
+card without a multilingual embedding model and the answer quotes it without
+translating anything at run time.
+
+- 21 **support-price cards**: each row names its marketing season and the
+  Cabinet decision it comes from, so an answer says "for the 2026-27 rabi
+  season it is Rs 2,585", which stays true after the next revision.
+- 73 **seasonal cards**, one per crop: when it arrives, when it is cheapest
+  and dearest, the main producing states, and what moves its price.
+- 22 **guides**: modal price, units, mandi charges, transport cost, storage,
+  grading, procurement, eNAM, warehouse-receipt loans, export policy, FPOs,
+  weather shocks, helplines.
+
+**Topics** (`app/nlp/topics.py`) are weighted phrases in seven languages,
+matched spelling-insensitively, plus **cue pairs** that count in any order and
+with words between them — *when* + *cheap* is a season question, *how* +
+*keep* a storage one, *government* + *buy* the support price.
+
+**Retrieval** (`app/rag/lexical.py`, `app/rag/faiss_store.py`) is hybrid: BM25
+over each card's wording in every language, plus dense vectors, then ranked by
+the detected topic and the asked crop. It never pads with unrelated passages:
+a question nothing bears on gets nothing.
+
+**The answer plan** (`app/agents/plan.py`) decides how a question is answered
+before any price is fetched:
+
+| Mode | When | Answer |
+|---|---|---|
+| `market` | a crop and a market question | the Section 4.7 price answer |
+| `knowledge` | a card answers it | the card first, then the market data that bears on it |
+| `overview` | a place and a market word, no crop | the best rate for each crop traded there |
+| `clarify` | a market question with no crop (or no place, for buyers) | asks, with crop chips |
+| `help` | not a question this service answers | says what it can do; quotes no price |
+
+**Weather questions** for a known place lead with the forecast (Open-Meteo,
+keyless; seasonal climatology offline, and labelled as such), then the card on
+what weather does to prices. A weather question keeps the conversation's place
+but never its crop.
+
+**Every answer carries** its `answer_parts` (typed sentences), `sources` (card,
+mandi records or forecast, each marked official, reference or estimate), up to
+four `follow_ups` phrased so tapping one sends it, and a `clarification` when
+something is missing. The client sends `context` — the previous answer's
+crop, state, district and intent — with the next question; the gateway passes
+only those four fields, as short strings and a known intent.
+
 ## Hallucination prevention
 
 Four layers, in order of application:
@@ -100,6 +160,15 @@ query parameters, with in-flight coalescing so a burst of identical requests
 produces one upstream call. This is what produces the two response-time modes
 the report measures — roughly 1.8 s served from cache against 4.2 s on a live
 government API call. `X-Cache: HIT|MISS` is returned on every cached route.
+
+## Locating the farmer
+
+A place named in the question wins. Failing that, a follow-up keeps the place
+the conversation was already about ("onion price in Nashik", then "should I
+sell?"); then come a pincode, GPS from the browser and, only where enabled,
+the IP address. Looking an IP address up sends it to a third party, so it is
+off unless `IP_GEOLOCATION=1`, never tried offline, and never tried for a
+private or loopback address.
 
 ## Degradation
 

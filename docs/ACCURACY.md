@@ -118,6 +118,83 @@ What changed:
 5. **Speed.** Documents are indexed by crop, so an anchored search scores only
    what it could return. End-to-end latency fell from 33 ms to about 20 ms.
 
+### Answering what was asked (knowledge-base RAG)
+
+The retrieval figures above are about evidence for a *price* answer. Farmers
+also ask things a price does not answer — the support price, when a crop is
+cheapest, how to store it, what the mandi deducts — and the original system
+answered every one of them with a mandi rate. The knowledge-base layer (see
+[ARCHITECTURE.md](ARCHITECTURE.md#answering-knowledge-questions)) is measured
+by `eval/rag_eval.py`, which asks the question a farmer would: *was I told
+what I asked, in my language?* Each case names the card that answers it and
+facts the answer must state.
+
+**Protocol.** The 164-question development set (`eval/rag_cases.py`) was
+written before the knowledge base existed and then used to build it. The
+148-question holdout (`eval/rag_holdout.py`) was written blind, in all seven
+languages, and scored **once, untouched, on 28 November 2026**. The original
+system (commit `cbf20de`) was scored on both from a worktree with
+`--answers-only`, which reads only the answer text.
+
+| Unseen holdout, first run (148 questions) | Original system | Knowledge base |
+|---|---|---|
+| Whole answer right | 14.9% | **74.3%** |
+| Knowledge questions answered with the fact (105) | 2.9% | **68.6%** |
+| Market questions still answered with their price (20) | 95.0% | 90.0% |
+| Answered in the language asked | 95.3% | 95.3% |
+| Right answer mode (knowledge, market, overview, ask, decline) | — | 75.7% |
+| Answered from the right card | — | 69.5% |
+
+It narrowly missed its own 75% gate. Finding the answering card, first in the
+list (Hit@1), with each part of the retriever on its own:
+
+| Retriever | Dev set (164), at that time | Holdout, first run (105 answerable) |
+|---|---|---|
+| Dense vectors only (384-d hashing encoder) | 0.214 | 0.219 |
+| BM25 keywords only | 0.748 | 0.695 |
+| Hybrid: BM25 + dense | 0.763 | 0.676 |
+| Hybrid + detected topic | **1.000** | **0.857** |
+
+The dense encoder is a hashing stand-in, so keywords carry the retrieval; the
+detected topic is what lifts it, and it is also where the first run failed.
+
+**What the first run showed, and what changed.** Most misses were knowledge
+questions phrased between the fixed phrases — words in the middle ("pyaz ko
+lambe samay tak kaise surakshit rakhe"), or a different verb ("धान सरकार
+कितने में खरीदेगी" — *at what price will the government buy paddy*). Fixes,
+all general rather than per-question:
+
+1. **Cue pairs** in any order and with words between them: *when* + *cheap /
+   arrives* is a season question; *where* + *grown* too; *how* + *keep*,
+   *how long* + *keep / last* and *green* + *keep* are storage; *government*
+   + *buy* is the support price and *government* + *sell* (or *how*, or
+   *papers*) is procurement; two units are a conversion; *why* + *customer*
+   is the retail gap. Rise and fall are deliberately not cues: "when will it
+   rise" asks for a forecast.
+2. **A topic word in a plain price question stays a price question** —
+   "wheat price per kg in Patna", "season ka pehla aam kya bhav hai" — unless
+   it asks *why* or *when*.
+3. **Planning:** a place with no crop and a market word gets the overview of
+   that place's rates; a place inside a question about something else ("the
+   capital of Bihar") gets a polite decline instead of prices.
+4. **Language detection:** one non-crop Hindi word is enough when nothing in
+   the question is English ("rate batao", "tum kaun ho"); Bhojpuri *-ेला*
+   verbs and Marathi *-ायचे*, *-साठी* and romanised genitives ("mungachi")
+   count; a crop or place name is never read as an inflection (इलायची is
+   cardamom, "Pollachi" a town).
+5. **Crops:** romanised "aam" is mango only beside a market word; Marathi
+   genitives on crop names are read ("mungachi" → moong).
+
+Every fix was checked against the four NLP sets as well, so none of them
+regressed (holdout-v1 language accuracy rose from 0.986 to 0.993).
+
+**After the fixes** — development data now, not an estimate: 164/164 on the
+development set and 148/148 on the former holdout (answer, language, mode,
+topic and card). One holdout label changed after the first run: "weather
+tomorrow in Pune" expected a decline, and the service now answers weather
+questions with the forecast (tagged `relabelled` in the file). The next
+unseen figure needs a new holdout.
+
 ### Forecasting
 
 The old evaluation forecast each series from a single origin — today. The
@@ -174,6 +251,23 @@ answer.
   precache manifest, and a failed chunk reloads once and then explains itself.
 - **The forecast score depended on the day it was run.** See above.
 
+Found while finishing the knowledge base and testing the app in a browser
+(November 2026):
+
+- Tamil **நெல்லுக்கு** ("for paddy") was read as the town Nellai: the stem
+  rule dropped a final ை, which Tamil never does before a case ending.
+- Market answers in **Marathi, Bengali and Tamil carried a Hindi weather
+  note** — the weather tool writes its summary in English and Hindi only.
+  Weather sentences are now built per language from the forecast's figures.
+- A weather question asked after a crop question became a **price answer for
+  that crop**: the conversation carried the crop into it. Weather questions
+  now keep the place and never the crop.
+- The service **sent the client's IP address to a geolocation API even
+  offline**, and even the loopback address `::1`; it now does so only when
+  `IP_GEOLOCATION=1`, never offline, never for a private address.
+- On a phone the chat page grew **3,700 px wide** once an answer cited a long
+  card: unwrapped passage text set the width of the page's only grid column.
+
 ## Caveats
 
 - One person wrote the labels. A second annotator would find some to disagree
@@ -181,6 +275,8 @@ answer.
 - The holdouts are 100–141 questions; a single query moves v2 by 1%.
 - Bhojpuri and Maithili are the thinnest sets (4–10 queries each).
 - Forecasting is measured on synthetic reference series (see above).
+- The RAG holdout is 148 questions written by the same person; it has been
+  fixed against since its first run, so only that run is an unseen figure.
 - Nothing here is a field accuracy figure: that needs logs from real farmers.
 
 ## Reproduce
@@ -191,6 +287,8 @@ cd ai-service
 .venv/bin/python -m eval.run_eval --retrieval --set challenge
 .venv/bin/python -m eval.run_eval --forecast
 .venv/bin/python -m eval.run_eval --grounding --set challenge
+.venv/bin/python -m eval.rag_eval -v                          # knowledge base, development set
+.venv/bin/python -m eval.rag_eval --set holdout -v            # the former RAG holdout
 .venv/bin/python -m eval.report                               # refreshes the Accuracy page
 ```
 
