@@ -3,14 +3,14 @@ import Icon from './Icon.jsx';
 const formatPrice = (value) =>
   new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(Number(value) || 0);
 
-const TREND_MARK = {
+export const TREND_MARK = {
   upward: { icon: 'arrowUp', className: 'chip-mandi', en: 'Rising', hi: 'बढ़ रहा' },
   downward: { icon: 'arrowDown', className: 'chip-danger', en: 'Falling', hi: 'घट रहा' },
   stable: { icon: 'flat', className: 'chip-harvest', en: 'Steady', hi: 'एक जैसा' },
 };
 
 /** Freshness matters: Agmarknet can lag 24-48 hours in some states (§6.2). */
-function freshness(arrivalDate) {
+export function freshness(arrivalDate) {
   if (!arrivalDate) return null;
   const reported = new Date(arrivalDate);
   if (Number.isNaN(reported.getTime())) return null;

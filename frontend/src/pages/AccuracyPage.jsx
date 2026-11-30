@@ -122,14 +122,13 @@ export default function AccuracyPage() {
   const ragNow = current.rag || {};
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 px-4 py-10">
+    <div className="mx-auto max-w-4xl space-y-4 px-4 py-4 sm:space-y-6 lg:py-8">
       <header>
-        <p className="eyebrow">Measured, not claimed</p>
-        <h1 className="mt-1 text-3xl font-bold sm:text-4xl">How accurate is it?</h1>
+        <h1 className="text-2xl">How accurate is it?</h1>
         <p lang="hi" className="muted">
-          यह कितना सटीक है — और यह कैसे मापा गया
+          यह कितना सही है — और यह कैसे मापा गया
         </p>
-        <p className="muted mt-4 max-w-2xl text-sm leading-relaxed">
+        <p className="muted mt-3 max-w-2xl text-sm leading-relaxed">
           A test set written alongside a parser only shows it handles what it was built for. So
           the questions below were written the other way round — from how farmers ask, without
           looking at the vocabulary — and the headline figure comes from a holdout set scored
@@ -137,32 +136,33 @@ export default function AccuracyPage() {
         </p>
       </header>
 
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {[
-          [coverage.crops, 'Crops', 'फसलें'],
-          [coverage.districts, 'Districts', 'जिले'],
-          [coverage.states, 'States & UTs', 'राज्य'],
-          [coverage.pincode_prefixes, 'PIN regions', 'पिन क्षेत्र'],
-          [coverage.languages, 'Languages', 'भाषाएँ'],
-        ].map(([value, en, hi], index, all) => (
-          <div
-            key={en}
-            // An odd card out spans the row on phones instead of sitting alone.
-            className={`surface p-4 text-center ${
-              index === all.length - 1 && all.length % 2 ? 'col-span-2 sm:col-span-1' : ''
-            }`}
-          >
-            <dt className="sr-only">{en}</dt>
-            <dd>
-              <p className="text-gradient text-2xl font-bold">{value}</p>
-              <p className="text-sm font-medium">{en}</p>
-              <p lang="hi" className="muted text-xs">
-                {hi}
-              </p>
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <section className="surface p-4" aria-labelledby="coverage-title">
+        <h2 id="coverage-title" className="text-base">
+          What it understands · <span lang="hi">यह क्या-क्या समझता है</span>
+        </h2>
+        <dl className="mt-3 grid grid-cols-3 gap-y-3 sm:grid-cols-5">
+          {[
+            [coverage.crops, 'Crops', 'फसलें'],
+            [coverage.districts, 'Districts', 'जिले'],
+            [coverage.states, 'States & UTs', 'राज्य'],
+            [coverage.pincode_prefixes, 'PIN regions', 'पिन क्षेत्र'],
+            [coverage.languages, 'Languages', 'भाषाएँ'],
+          ].map(([value, en, hi]) => (
+            <div key={en} className="text-center">
+              <dt className="sr-only">{en}</dt>
+              <dd>
+                <p className="text-xl font-bold tabular-nums text-navy-700 dark:text-navy-200">
+                  {value}
+                </p>
+                <p className="text-xs font-medium">{en}</p>
+                <p lang="hi" className="muted text-xs">
+                  {hi}
+                </p>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
       {unseen && original && (
         <Section
@@ -300,7 +300,7 @@ export default function AccuracyPage() {
         hi="कोई मनगढ़ंत भाव नहीं"
       >
         <p className="text-sm">
-          <span className="text-gradient text-3xl font-bold">
+          <span className="text-3xl font-bold text-navy-700 dark:text-navy-200">
             {percent(current.grounding?.grounded_rate ?? 0)}
           </span>
           <span className="muted ml-2">

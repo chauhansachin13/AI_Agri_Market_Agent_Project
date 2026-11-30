@@ -70,6 +70,17 @@ describe('ForecastChart', () => {
     expect(screen.getByTestId('forecast-empty')).toBeInTheDocument();
   });
 
+  test('says in plain words how far off it has been', () => {
+    render(<ForecastChart history={history} forecast={forecast} crop="Wheat" />);
+    expect(screen.getByTestId('forecast-reliability')).toHaveTextContent('off by about 1.8%');
+  });
+
+  test('warns in plain words when the forecast is weak', () => {
+    const weak = { ...forecast, mape: 7.2, baseline_mape: 5.4, beats_baseline: false };
+    render(<ForecastChart history={history} forecast={weak} crop="Wheat" />);
+    expect(screen.getByTestId('forecast-reliability')).toHaveTextContent('Weak estimate');
+  });
+
   test('surfaces model notes', () => {
     const noted = { ...forecast, notes: ['only 9 observations'] };
     render(<ForecastChart history={history} forecast={noted} />);

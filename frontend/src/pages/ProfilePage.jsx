@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { LANGUAGE_OPTIONS } from '../components/LanguageSwitcher.jsx';
 import { DistrictSelect, StateSelect } from '../components/Pickers.jsx';
+import SignInPrompt from '../components/SignInPrompt.jsx';
 import useCatalog from '../hooks/useCatalog.js';
 import * as api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -66,15 +67,20 @@ export default function ProfilePage() {
 
   if (!user) {
     return (
-      <div className="mx-auto max-w-md px-4 py-12">
-        <p className="glass p-6 text-center text-sm">Sign in to view your profile.</p>
+      <div className="mx-auto max-w-md px-4 py-6">
+        <SignInPrompt
+          icon="user"
+          title="Sign in to see your profile"
+          hi="अपनी जानकारी देखने के लिए लॉगिन करें"
+          from="/profile"
+        />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto grid max-w-4xl gap-6 px-4 py-8 md:grid-cols-2">
-      <form onSubmit={submit} className="surface p-6">
+    <div className="mx-auto grid max-w-4xl gap-4 px-4 py-4 md:grid-cols-2 md:gap-6 lg:py-8">
+      <form onSubmit={submit} className="surface p-5">
         <h1 className="text-xl font-bold">Your profile</h1>
         <p lang="hi" className="muted text-sm">
           आपकी जानकारी
@@ -158,14 +164,18 @@ export default function ProfilePage() {
             {error}
           </p>
         )}
-        {saved && <p className="mt-3 text-sm text-mandi-700 dark:text-mandi-300">Saved.</p>}
+        {saved && (
+          <p className="mt-3 text-sm text-mandi-700 dark:text-mandi-300">
+            Saved · <span lang="hi">सेव हो गया</span>
+          </p>
+        )}
 
         <button type="submit" className="btn-primary mt-5 w-full">
-          Save
+          Save · सेव करें
         </button>
       </form>
 
-      <section className="surface p-6">
+      <section className="surface p-5">
         <h2 className="text-xl font-bold">Recent questions</h2>
         <p lang="hi" className="muted text-sm">
           आपके पिछले सवाल

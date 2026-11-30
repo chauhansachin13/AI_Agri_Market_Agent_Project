@@ -174,34 +174,6 @@
   }
 }
 
-@layer utilities {
-  /* Kept for any older markup: plain text in the brand colour. */
-  .text-gradient {
-    @apply text-navy-700 dark:text-navy-200;
-  }
-}
-
-/* A bar that grows to its real width, a gauge that fills to its real value
-   and a needle that swings to it. Each rests on the true value, so a stalled
-   animation can never show an empty bar. */
-@keyframes bar-grow {
-  from {
-    transform: scaleX(0);
-  }
-}
-
-@keyframes gauge-fill {
-  from {
-    stroke-dashoffset: var(--gauge-from);
-  }
-}
-
-@keyframes needle-swing {
-  from {
-    transform: rotate(-90deg);
-  }
-}
-
 /* Respect a reader who has asked the OS to reduce motion. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

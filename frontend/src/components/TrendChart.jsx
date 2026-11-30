@@ -125,13 +125,10 @@ export default function TrendChart({ points = [], trend, prediction, crop }) {
       </div>
 
       {trend && (
-        <footer className="muted mt-2 flex flex-wrap gap-4 text-xs">
+        <footer className="muted mt-2 grid grid-cols-3 gap-2 text-xs">
           <span>7-day avg {formatRupees(trend.ema_7)}</span>
           <span>14-day avg {formatRupees(trend.ema_14)}</span>
           <span>30-day avg {formatRupees(trend.ema_30)}</span>
-          <span className="capitalize" style={{ color }}>
-            {direction}
-          </span>
         </footer>
       )}
     </section>

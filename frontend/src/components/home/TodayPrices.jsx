@@ -3,19 +3,13 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import useCatalog from '../../hooks/useCatalog.js';
 import useTodayRates from '../../hooks/useTodayRates.js';
+import { firstLetter } from '../../utils/text.js';
 import Icon from '../Icon.jsx';
 
 const rupees = (value, digits = 0) =>
   new Intl.NumberFormat('en-IN', { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(
     Number(value) || 0,
   );
-
-// A crop's tile shows the first letter of its name, as a contact list shows
-// a person's: quicker to scan than a picture, and the same for every crop.
-const firstLetter = (text) => {
-  const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('hi', { granularity: 'grapheme' }) : null;
-  return segmenter ? segmenter.segment(text)[Symbol.iterator]().next().value?.segment || '' : text.slice(0, 1);
-};
 
 const STATE_HI = {
   Bihar: 'बिहार', Maharashtra: 'महाराष्ट्र', 'West Bengal': 'पश्चिम बंगाल', 'Tamil Nadu': 'तमिलनाडु',
@@ -66,6 +60,8 @@ export default function TodayPrices({ state }) {
                   to={`/dashboard?crop=${encodeURIComponent(row.commodity)}`}
                   className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-soil-50 active:bg-soil-100 dark:hover:bg-white/[0.03]"
                 >
+                  {/* The first letter of the crop's name, as a contact list shows a
+                      person's: quicker to scan than a picture. */}
                   <span
                     aria-hidden="true"
                     className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-harvest-100 text-lg font-bold text-harvest-700 dark:bg-harvest-500/15 dark:text-harvest-300"

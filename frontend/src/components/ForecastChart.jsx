@@ -10,6 +10,8 @@ import {
   YAxis,
 } from 'recharts';
 
+import Icon from './Icon.jsx';
+
 /**
  * Observed history plus the trained forecast and its 95% interval (§6.3).
  *
@@ -55,6 +57,23 @@ function skillLabel(forecast) {
     : `${forecast.mape.toFixed(1)}% error — no better than a naive guess, so treat this as weak`;
 }
 
+/** The same check, said plainly for the farmer: can this estimate be leaned on? */
+function reliability(forecast) {
+  if (forecast?.mape == null) return null;
+  if (forecast.beats_baseline === false) {
+    return {
+      weak: true,
+      en: 'Weak estimate: treat it as a rough guess',
+      hi: 'कमज़ोर अनुमान — इस पर ज़्यादा भरोसा न करें',
+    };
+  }
+  return {
+    weak: false,
+    en: `In past weeks it was off by about ${forecast.mape.toFixed(1)}% on average`,
+    hi: `पिछले हफ़्तों में औसतन ${forecast.mape.toFixed(1)}% का फ़र्क रहा`,
+  };
+}
+
 export default function ForecastChart({ history = [], forecast, crop }) {
   if (!forecast?.points?.length) {
     return (
@@ -89,9 +108,12 @@ export default function ForecastChart({ history = [], forecast, crop }) {
   });
 
   const rows = [...observedRows, ...forecastRows];
-  const rising = (forecast.expected_change_pct ?? 0) > 0;
-  const colour = rising ? '#16a34a' : '#dc2626';
+  const change = forecast.expected_change_pct ?? 0;
+  const rising = change > 0;
+  const flat = Math.abs(change) < 0.5;
+  const colour = flat ? '#78716c' : rising ? '#16a34a' : '#dc2626';
   const skill = skillLabel(forecast);
+  const plain = reliability(forecast);
 
   // The interval band is drawn as a stacked Area, and a stack is measured from
   // zero — so an automatic domain drags the axis down to ₹0 and squashes the
@@ -123,14 +145,14 @@ export default function ForecastChart({ history = [], forecast, crop }) {
           style={{ backgroundColor: `${colour}22`, color: colour }}
           data-testid="forecast-change"
         >
-          {rising ? '▲' : '▼'} {Math.abs(forecast.expected_change_pct ?? 0).toFixed(1)}% in{' '}
-          {forecast.horizon_days} days
+          <Icon name={flat ? 'flat' : rising ? 'arrowUp' : 'arrowDown'} className="h-3.5 w-3.5" />
+          {Math.abs(change).toFixed(1)}% in {forecast.horizon_days} days
         </span>
       </header>
 
       <div className="h-64 w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={rows} margin={{ top: 8, right: 12, bottom: 4, left: 4 }}>
+          <ComposedChart data={rows} margin={{ top: 20, right: 12, bottom: 4, left: 4 }}>
             <CartesianGrid strokeDasharray="3 3" className="opacity-20" />
             <XAxis dataKey="date" tickFormatter={shortDate} tick={{ fontSize: 11 }} minTickGap={28} />
             <YAxis
@@ -187,20 +209,48 @@ export default function ForecastChart({ history = [], forecast, crop }) {
         </ResponsiveContainer>
       </div>
 
-      <footer className="muted mt-2 space-y-1 text-xs">
-        <p>
-          {forecast.model_name} model, trained on {forecast.trained_on} days
-          {skill ? ` · ${skill}` : ''}
+      <footer className="mt-2 space-y-2 text-xs">
+        <p className="muted">
+          Shaded area: where the price will most likely be ·{' '}
+          <span lang="hi">छाया वाला हिस्सा: भाव के रहने की संभावित सीमा</span>
         </p>
-        <p className="opacity-80">
-          The shaded band is the 95% range. It widens further out because the further ahead
-          the forecast, the less certain it is.
-        </p>
-        {forecast.notes?.map((note) => (
-          <p key={note} className="opacity-60">
-            Note: {note}
+        {plain && (
+          <p
+            className={`flex items-start gap-1.5 font-medium ${
+              plain.weak ? 'text-amber-800 dark:text-amber-300' : 'text-soil-700 dark:text-soil-200'
+            }`}
+            data-testid="forecast-reliability"
+          >
+            <Icon name={plain.weak ? 'alert' : 'info'} className="mt-px h-4 w-4 shrink-0" />
+            <span>
+              {plain.en} · <span lang="hi">{plain.hi}</span>
+            </span>
           </p>
-        ))}
+        )}
+        <details className="group rounded-xl bg-soil-50 px-3 py-2 dark:bg-white/[0.04]">
+          <summary className="flex cursor-pointer list-none items-center gap-1 font-semibold text-navy-700 dark:text-navy-200 [&::-webkit-details-marker]:hidden">
+            <span>
+              How this estimate was made · <span lang="hi">यह अनुमान कैसे बना</span>
+            </span>
+            <Icon
+              name="chevronDown"
+              className="ml-auto h-4 w-4 transition-transform group-open:rotate-180"
+            />
+          </summary>
+          <div className="muted mt-2 space-y-1">
+            <p>
+              {forecast.model_name} model, trained on {forecast.trained_on} days
+              {skill ? ` · ${skill}` : ''}
+            </p>
+            <p>
+              The shaded band is the 95% range. It widens further out because the further ahead
+              the forecast, the less certain it is.
+            </p>
+            {forecast.notes?.map((note) => (
+              <p key={note}>Note: {note}</p>
+            ))}
+          </div>
+        </details>
       </footer>
     </section>
   );

@@ -10,7 +10,8 @@ export default function LoginPage() {
   const catalog = useCatalog();
   const navigate = useNavigate();
   const location = useLocation();
-  const [mode, setMode] = useState('login');
+  // "Create an account" on another page opens this one in that mode.
+  const [mode, setMode] = useState(location.state?.mode === 'register' ? 'register' : 'login');
   const [form, setForm] = useState({
     name: '',
     phone: '',
@@ -49,7 +50,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md px-4 py-12">
+    <div className="mx-auto max-w-md px-4 py-6 lg:py-12">
       <div className="surface p-6">
         <h1 className="text-2xl font-bold">
           {mode === 'login' ? 'Sign in' : 'Create an account'}

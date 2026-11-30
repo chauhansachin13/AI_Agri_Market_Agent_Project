@@ -85,6 +85,11 @@ describe('ConfidenceBar', () => {
     expect(screen.getByText('0%')).toBeInTheDocument();
   });
 
+  test('exposes the score as a meter', () => {
+    render(<ConfidenceBar score={0.51} label="Confidence" />);
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '51');
+  });
+
   test('renders a compact variant', () => {
     render(<ConfidenceBar score={0.5} compact />);
     expect(screen.getByTestId('confidence-compact')).toBeInTheDocument();

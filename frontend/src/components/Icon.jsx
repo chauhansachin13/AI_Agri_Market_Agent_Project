@@ -48,6 +48,9 @@ const PATHS = {
   basket: ['M3.5 9h17l-1.8 10a2 2 0 0 1-2 1.6H7.3a2 2 0 0 1-2-1.6L3.5 9z', 'M8 9l4-6 4 6', 'M9.5 13v4', 'M14.5 13v4'],
   clock: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M12 7.5V12l3 2'],
   plus: ['M12 5v14', 'M5 12h14'],
+  pause: ['M8 5v14', 'M16 5v14'],
+  play: ['M7 4.5v15l12.5-7.5L7 4.5z'],
+  trash: ['M4 7h16', 'M10 11v6', 'M14 11v6', 'M5.5 7l1 13a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1l1-13', 'M9 7V4h6v3'],
 };
 
 export default function Icon({ name, className = 'h-5 w-5', strokeWidth = 2, title }) {

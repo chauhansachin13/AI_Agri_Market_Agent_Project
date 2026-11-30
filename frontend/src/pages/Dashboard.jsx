@@ -1,44 +1,63 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
-import MandiCard from '../components/MandiCard.jsx';
+import ErrorNote from '../components/ErrorNote.jsx';
+import Icon from '../components/Icon.jsx';
+import { TREND_MARK, freshness } from '../components/MandiCard.jsx';
+import MandiRow from '../components/MandiRow.jsx';
+import PageHeader from '../components/PageHeader.jsx';
 import { CropSelect, DistrictSelect, StateSelect } from '../components/Pickers.jsx';
 import useCatalog from '../hooks/useCatalog.js';
 import * as api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
+/**
+ * The price board: choose a crop and a place, and every mandi that reported
+ * it is listed, highest price first. Changing a choice reloads the list, so
+ * there is no button to find.
+ */
 export default function Dashboard() {
   const { user } = useAuth();
   const catalog = useCatalog();
   // A crop tapped on the home screen arrives here already chosen.
   const [searchParams] = useSearchParams();
   const [crop, setCrop] = useState(searchParams.get('crop') || 'Tomato');
-  const [state, setState] = useState(user?.location?.state || 'Bihar');
-  const [district, setDistrict] = useState(user?.location?.district || '');
+  const [state, setState] = useState(searchParams.get('state') || user?.location?.state || 'Bihar');
+  const [district, setDistrict] = useState(
+    searchParams.get('district') ?? (user?.location?.district || ''),
+  );
   const [records, setRecords] = useState([]);
   const [trend, setTrend] = useState(null);
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState(null);
-  const [cached, setCached] = useState(false);
+  // Only the newest request may fill the board: a slow answer for the crop
+  // chosen before must not overwrite the crop chosen now.
+  const latest = useRef(0);
 
   const load = useCallback(async () => {
+    const request = ++latest.current;
     setStatus('loading');
     setError(null);
     try {
       // The trend is supplementary — a price board is still useful without it,
       // so its failure must not blank out the records.
       const [priceResult, trendResult] = await Promise.allSettled([
-        api.mandiPrices({ crop, state, district: district || undefined, limit: 24 }),
+        api.mandiPrices({
+          crop,
+          state,
+          district: district || undefined,
+          limit: 24,
+        }),
         api.priceTrend({ crop, state, district: district || undefined }),
       ]);
-
+      if (request !== latest.current) return;
       if (priceResult.status === 'rejected') throw priceResult.reason;
 
       setRecords(priceResult.value.records || []);
-      setCached(Boolean(priceResult.value.cached));
       setTrend(trendResult.status === 'fulfilled' ? trendResult.value : null);
       setStatus('ready');
     } catch (caught) {
+      if (request !== latest.current) return;
       setError(caught.message);
       setStatus('error');
     }
@@ -49,84 +68,152 @@ export default function Dashboard() {
   }, [load]);
 
   const sorted = [...records].sort((a, b) => b.modal_price - a.modal_price);
+  const mark = TREND_MARK[trend?.direction] || null;
+  const live = sorted.length > 0 && sorted.every((record) => record.source === 'agmarknet');
+  const newest = sorted.reduce(
+    (found, record) =>
+      String(record.arrival_date || '') > found ? String(record.arrival_date) : found,
+    '',
+  );
+  const age = freshness(newest);
+  const firstLoad = status === 'loading' && sorted.length === 0;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8">
-      <header className="mb-6">
-        <h1 className="text-2xl font-bold">Live Mandi Board</h1>
-        <p lang="hi" className="muted">
-          आसपास की मंडियों के ताज़ा भाव
-        </p>
-      </header>
+    <div className="container-page py-4 lg:py-8">
+      <PageHeader title="Mandi prices" hi="आसपास की मंडियों के ताज़ा भाव" />
 
-      <form
-        className="surface mb-6 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          load();
-        }}
-      >
-        <label className="text-sm">
-          <span className="label">Crop · फसल</span>
-          <CropSelect catalog={catalog} value={crop} onChange={setCrop} />
-        </label>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
+        <form
+          aria-label="Crop and place · फसल और जगह"
+          className="surface grid grid-cols-2 gap-3 p-4 lg:sticky lg:top-20"
+          onSubmit={(event) => {
+            event.preventDefault();
+            load();
+          }}
+        >
+          <label className="col-span-2 block text-sm">
+            <span className="label">Crop · फसल</span>
+            <CropSelect catalog={catalog} value={crop} onChange={setCrop} />
+          </label>
 
-        <label className="text-sm">
-          <span className="label">State · राज्य</span>
-          <StateSelect
-            catalog={catalog}
-            value={state}
-            onChange={(next) => {
-              setState(next);
-              setDistrict(''); // a district belongs to its state
-            }}
-          />
-        </label>
+          <label className="block min-w-0 text-sm">
+            <span className="label">State · राज्य</span>
+            <StateSelect
+              catalog={catalog}
+              value={state}
+              onChange={(next) => {
+                setState(next);
+                setDistrict(''); // a district belongs to its state
+              }}
+            />
+          </label>
 
-        <label className="text-sm">
-          <span className="label">District · जिला</span>
-          <DistrictSelect catalog={catalog} state={state} value={district} onChange={setDistrict} />
-        </label>
+          <label className="block min-w-0 text-sm">
+            <span className="label">District · जिला</span>
+            <DistrictSelect
+              catalog={catalog}
+              state={state}
+              value={district}
+              onChange={setDistrict}
+              emptyLabel="All · सभी"
+            />
+          </label>
+        </form>
 
-        <div className="flex items-end">
-          <button type="submit" className="btn-primary w-full" disabled={status === 'loading'}>
-            {status === 'loading' ? 'Loading…' : 'Refresh'}
-          </button>
-        </div>
-      </form>
-
-      {status === 'error' && (
-        <p className="glass p-4 text-sm text-red-700 dark:text-red-300">
-          Could not load prices: {error}
-        </p>
-      )}
-
-      {status === 'ready' && sorted.length === 0 && (
-        <p className="surface p-6 text-center text-sm muted">
-          No mandi records reported for this crop and district on the latest arrival day.
-        </p>
-      )}
-
-      {sorted.length > 0 && (
-        <>
-          <div className="muted mb-3 flex flex-wrap items-center gap-3 text-xs">
-            <span>{sorted.length} markets</span>
-            {trend && <span className="capitalize">Trend: {trend.direction}</span>}
-            {cached && <span>Served from cache</span>}
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {sorted.map((record, index) => (
-              <MandiCard
-                key={`${record.market}-${record.arrival_date}-${index}`}
-                record={record}
-                trend={trend?.direction}
-                best={index === 0}
-                index={index}
+        <section aria-labelledby="board-title" className="min-w-0">
+          <div className="mb-2 flex flex-wrap items-center gap-2 pl-1">
+            <h2 id="board-title" className="text-sm font-semibold">
+              Highest price first · <span lang="hi">सबसे ऊँचा भाव पहले</span>
+            </h2>
+            {mark && (
+              <span className={mark.className}>
+                <Icon name={mark.icon} className="h-3.5 w-3.5" />
+                {mark.en} · {mark.hi}
+              </span>
+            )}
+            {sorted.length > 0 && !live && (
+              <span className="chip-harvest" lang="hi">
+                संदर्भ डेटा
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={load}
+              disabled={status === 'loading'}
+              aria-label="Refresh prices · भाव फिर से लाएँ"
+              className="ml-auto flex h-10 w-10 items-center justify-center rounded-full text-navy-700 transition-colors hover:bg-soil-200/70 disabled:opacity-60 dark:text-navy-200 dark:hover:bg-white/10"
+            >
+              <Icon
+                name="refresh"
+                className={`h-5 w-5 ${status === 'loading' ? 'animate-spin' : ''}`}
               />
-            ))}
+            </button>
           </div>
-        </>
-      )}
+
+          {status === 'error' && (
+            <ErrorNote
+              title="Could not load prices"
+              hi="भाव नहीं मिल सके। इंटरनेट जाँचकर फिर कोशिश करें।"
+              detail={error}
+              onRetry={load}
+            />
+          )}
+
+          {firstLoad && (
+            <ul
+              aria-label="Loading prices · भाव आ रहे हैं"
+              className="surface divide-y overflow-hidden"
+            >
+              {[0, 1, 2, 3, 4].map((index) => (
+                <li key={index} className="flex items-center gap-3 px-4 py-3">
+                  <span className="skeleton h-8 w-8 rounded-full" />
+                  <span className="flex-1 space-y-1.5">
+                    <span className="skeleton block h-3.5 w-2/3" />
+                    <span className="skeleton block h-3 w-1/3" />
+                  </span>
+                  <span className="skeleton h-6 w-16" />
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {status === 'ready' && sorted.length === 0 && (
+            <div className="surface p-8 text-center text-sm">
+              <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-navy-50 text-navy-700 dark:bg-navy-500/15 dark:text-navy-200">
+                <Icon name="prices" />
+              </span>
+              <p>No mandi reported this crop here on the latest day.</p>
+              <p lang="hi" className="muted mt-1">
+                इस जगह आज इस फसल का भाव नहीं आया। दूसरा जिला या फसल चुनकर देखें।
+              </p>
+            </div>
+          )}
+
+          {sorted.length > 0 && (
+            <>
+              <ul
+                className={`surface divide-y overflow-hidden transition-opacity ${
+                  status === 'loading' ? 'opacity-60' : ''
+                }`}
+                aria-busy={status === 'loading'}
+              >
+                {sorted.map((record, index) => (
+                  <MandiRow
+                    key={`${record.market}-${record.arrival_date}-${index}`}
+                    record={record}
+                    rank={index + 1}
+                    best={index === 0}
+                  />
+                ))}
+              </ul>
+              <p className="muted mt-2 px-1 text-xs">
+                {sorted.length} mandis · ₹ per quintal · प्रति क्विंटल
+                {age ? ` · ${age.en} · ${age.hi}` : ''}
+              </p>
+            </>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

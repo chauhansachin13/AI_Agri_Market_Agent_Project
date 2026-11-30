@@ -1,13 +1,66 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 
+import ErrorNote from '../components/ErrorNote.jsx';
 import Icon from '../components/Icon.jsx';
+import PageHeader from '../components/PageHeader.jsx';
 import { CropSelect } from '../components/Pickers.jsx';
+import Sheet from '../components/Sheet.jsx';
+import SignInPrompt from '../components/SignInPrompt.jsx';
 import useCatalog from '../hooks/useCatalog.js';
 import * as api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { firstLetter } from '../utils/text.js';
 
 const rupees = (value) =>
   `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(value || 0)}`;
+
+const LISTING_STATUS = {
+  open: { en: 'For sale', hi: 'बिक्री के लिए', className: 'chip-mandi' },
+  reserved: { en: 'Reserved', hi: 'बात चल रही', className: 'chip-harvest' },
+  sold: { en: 'Sold', hi: 'बिक गया', className: 'chip-neutral' },
+  withdrawn: { en: 'Withdrawn', hi: 'हटा लिया', className: 'chip-neutral' },
+  expired: { en: 'Expired', hi: 'समय खत्म', className: 'chip-neutral' },
+};
+
+const OFFER_STATUS = {
+  pending: { en: 'Waiting', hi: 'जवाब बाकी', className: 'chip-harvest' },
+  accepted: { en: 'Accepted', hi: 'मंज़ूर', className: 'chip-mandi' },
+  rejected: { en: 'Rejected', hi: 'मना', className: 'chip-danger' },
+  withdrawn: { en: 'Withdrawn', hi: 'वापस लिया', className: 'chip-neutral' },
+};
+
+const EMPTY_FORM = {
+  crop: 'Wheat',
+  quantityQuintal: '',
+  askPricePerQuintal: '',
+  notes: '',
+};
+
+function cropLabel(catalog, commodity) {
+  const crop = catalog.crops.find((item) => item.commodity === commodity);
+  const en =
+    crop?.labels?.en ||
+    String(commodity || '')
+      .split('(')[0]
+      .trim();
+  const hi = crop?.labels?.hi;
+  return { en, hi: hi && hi !== en ? hi : null };
+}
+
+function StatusChip({ status, table }) {
+  const mark = table[status] || {
+    en: status,
+    hi: '',
+    className: 'chip-neutral',
+  };
+  return (
+    <span className={mark.className}>
+      {mark.en}
+      {mark.hi && <span lang="hi"> · {mark.hi}</span>}
+    </span>
+  );
+}
 
 /** How the ask compares with the mandi rate recorded when the lot was listed. */
 function AskVsMandi({ ask, reference }) {
@@ -16,53 +69,60 @@ function AskVsMandi({ ask, reference }) {
   const above = delta > 0;
   return (
     <span
-      className="chip"
-      style={{
-        backgroundColor: above ? '#fef3c7' : '#dcfce7',
-        color: above ? '#92400e' : '#166534',
-      }}
+      className={above ? 'chip-harvest' : 'chip-mandi'}
       title={`Mandi rate when listed: ${rupees(reference)}`}
     >
-      {above ? '▲' : '▼'} {Math.abs(delta).toFixed(0)}% vs mandi
+      <Icon name={above ? 'arrowUp' : 'arrowDown'} className="h-3.5 w-3.5" />
+      {Math.abs(delta).toFixed(0)}% {above ? 'above' : 'below'} mandi
     </span>
   );
 }
 
-function ListingCard({ listing, onSelect, index }) {
+function ListingCard({ listing, label, onSelect }) {
+  const place = [listing.location?.district, listing.location?.state].filter(Boolean).join(', ');
   return (
-    <article
-      className="surface card-hover p-4"
-      data-testid="listing-card"
-    >
-      <header className="flex items-start justify-between gap-2">
-        <div>
-          <h3 className="font-semibold">{listing.crop}</h3>
-          <p className="muted text-xs">
-            {listing.location?.district}
-            {listing.location?.state ? `, ${listing.location.state}` : ''} · {listing.grade}
-          </p>
-        </div>
-        <span className="chip bg-mandi-100 text-mandi-800 dark:bg-white/10 dark:text-mandi-200">
-          {listing.status}
+    <li>
+      <button
+        type="button"
+        onClick={() => onSelect(listing)}
+        data-testid="listing-card"
+        className="surface flex w-full items-start gap-3 p-4 text-left transition-colors hover:border-navy-300 active:bg-soil-50 dark:active:bg-white/[0.03]"
+      >
+        <span
+          aria-hidden="true"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-harvest-100 text-lg font-bold text-harvest-700 dark:bg-harvest-500/15 dark:text-harvest-300"
+        >
+          {firstLetter(label.hi || label.en)}
         </span>
-      </header>
-
-      <p className="mt-3 text-xl font-bold text-mandi-700 dark:text-mandi-300">
-        {rupees(listing.askPricePerQuintal)}
-        <span className="ml-1 text-xs font-normal opacity-60">/ quintal</span>
-      </p>
-      <p className="muted text-sm">{listing.quantityQuintal} quintal available</p>
-
-      <div className="mt-2">
-        <AskVsMandi ask={listing.askPricePerQuintal} reference={listing.mandiReferencePrice} />
-      </div>
-
-      {listing.notes && <p className="muted mt-2 text-xs">{listing.notes}</p>}
-
-      <button type="button" onClick={() => onSelect(listing)} className="btn-ghost mt-3 w-full text-sm">
-        View offers · ऑफर देखें
+        <span className="min-w-0 flex-1 leading-tight">
+          <span className="block font-semibold">
+            {label.en}
+            {label.hi && (
+              <span lang="hi" className="font-normal">
+                {' · '}
+                {label.hi}
+              </span>
+            )}
+          </span>
+          <span className="muted block truncate text-xs">
+            {place || 'Location not given'} · {listing.grade}
+          </span>
+          <span className="mt-1.5 flex flex-wrap gap-1">
+            <StatusChip status={listing.status} table={LISTING_STATUS} />
+            <AskVsMandi ask={listing.askPricePerQuintal} reference={listing.mandiReferencePrice} />
+          </span>
+        </span>
+        <span className="shrink-0 text-right leading-tight">
+          <span className="block text-lg font-bold tabular-nums text-navy-800 dark:text-white">
+            {rupees(listing.askPricePerQuintal)}
+          </span>
+          <span className="muted block text-xs">per quintal</span>
+          <span className="muted mt-1 block text-xs tabular-nums">
+            {listing.quantityQuintal} qtl
+          </span>
+        </span>
       </button>
-    </article>
+    </li>
   );
 }
 
@@ -76,12 +136,9 @@ export default function MarketplacePage() {
   const [district, setDistrict] = useState('');
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState(null);
-  const [form, setForm] = useState({
-    crop: 'Wheat',
-    quantityQuintal: '',
-    askPricePerQuintal: '',
-    notes: '',
-  });
+  const [selling, setSelling] = useState(false);
+  const [listed, setListed] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
   const [bid, setBid] = useState('');
 
   const load = useCallback(async () => {
@@ -105,6 +162,7 @@ export default function MarketplacePage() {
   }, [load]);
 
   const openListing = async (listing) => {
+    setError(null);
     try {
       const data = await api.getListing(listing._id);
       setSelected(data.listing);
@@ -113,6 +171,12 @@ export default function MarketplacePage() {
       setError(caught.message);
     }
   };
+
+  const closeListing = useCallback(() => {
+    setSelected(null);
+    setBid('');
+    setError(null);
+  }, []);
 
   const submitListing = async (event) => {
     event.preventDefault();
@@ -124,7 +188,9 @@ export default function MarketplacePage() {
         askPricePerQuintal: Number(form.askPricePerQuintal),
         notes: form.notes || undefined,
       });
-      setForm({ crop: 'Wheat', quantityQuintal: '', askPricePerQuintal: '', notes: '' });
+      setForm(EMPTY_FORM);
+      setSelling(false);
+      setListed(true);
       await load();
     } catch (caught) {
       setError(caught.message);
@@ -157,28 +223,51 @@ export default function MarketplacePage() {
   };
 
   const isOwner = selected && user && String(selected.farmer) === String(user.id);
+  const selectedLabel = selected ? cropLabel(catalog, selected.crop) : null;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8">
-      <header className="mb-6">
-        <h1 className="text-2xl font-bold">Farmer–Buyer Marketplace</h1>
-        <p lang="hi" className="muted">
-          अपनी फसल सीधे खरीदार को बेचें
-        </p>
-      </header>
+    <div className="container-page py-4 lg:py-8">
+      <PageHeader title="Market" hi="अपनी फसल सीधे खरीदार को बेचें" />
 
-      {error && (
-        <p className="surface mb-4 p-3 text-sm text-red-700 dark:text-red-300">{error}</p>
-      )}
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start">
         <aside className="space-y-4">
-          {isAuthenticated ? (
-            <form onSubmit={submitListing} className="surface p-4">
-              <h2 className="font-semibold">List your produce</h2>
-              <p lang="hi" className="muted mb-3 text-xs">
-                अपनी फसल यहाँ डालें
-              </p>
+          {!isAuthenticated && (
+            <SignInPrompt
+              compact
+              icon="store"
+              title="Sign in to sell or make offers"
+              hi="बेचने या ऑफर देने के लिए लॉगिन करें"
+              from="/market"
+            />
+          )}
+
+          {isAuthenticated && !selling && (
+            <button type="button" onClick={() => setSelling(true)} className="btn-primary w-full">
+              <Icon name="plus" />
+              Sell your crop · फसल बेचें
+            </button>
+          )}
+
+          {isAuthenticated && selling && (
+            <form onSubmit={submitListing} className="surface p-4" aria-labelledby="sell-title">
+              <header className="mb-3 flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <h2 id="sell-title" className="text-base">
+                    Sell your crop · <span lang="hi">फसल बेचें</span>
+                  </h2>
+                  <p className="muted text-xs">
+                    Buyers send offers; you choose · <span lang="hi">खरीदार ऑफर भेजेंगे, आप चुनेंगे</span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelling(false)}
+                  aria-label="Cancel · रद्द करें"
+                  className="-mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-soil-500 hover:bg-soil-100 dark:hover:bg-white/10"
+                >
+                  <Icon name="close" />
+                </button>
+              </header>
 
               <label className="block text-sm">
                 <span className="label">Crop · फसल</span>
@@ -189,33 +278,36 @@ export default function MarketplacePage() {
                 />
               </label>
 
-              <label className="mt-3 block text-sm">
-                <span className="label">Quantity (quintal) · मात्रा</span>
-                <input
-                  className="field"
-                  type="number"
-                  min="0.1"
-                  step="0.1"
-                  required
-                  value={form.quantityQuintal}
-                  onChange={(e) => setForm({ ...form, quantityQuintal: e.target.value })}
-                />
-              </label>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <label className="block min-w-0 text-sm">
+                  <span className="label">Quantity (qtl) · मात्रा</span>
+                  <input
+                    className="field"
+                    type="number"
+                    inputMode="decimal"
+                    min="0.1"
+                    step="0.1"
+                    required
+                    value={form.quantityQuintal}
+                    onChange={(e) => setForm({ ...form, quantityQuintal: e.target.value })}
+                  />
+                </label>
+                <label className="block min-w-0 text-sm">
+                  <span className="label">₹ per quintal · भाव</span>
+                  <input
+                    className="field"
+                    type="number"
+                    inputMode="numeric"
+                    min="1"
+                    required
+                    value={form.askPricePerQuintal}
+                    onChange={(e) => setForm({ ...form, askPricePerQuintal: e.target.value })}
+                  />
+                </label>
+              </div>
 
               <label className="mt-3 block text-sm">
-                <span className="label">Asking price / quintal · भाव</span>
-                <input
-                  className="field"
-                  type="number"
-                  min="1"
-                  required
-                  value={form.askPricePerQuintal}
-                  onChange={(e) => setForm({ ...form, askPricePerQuintal: e.target.value })}
-                />
-              </label>
-
-              <label className="mt-3 block text-sm">
-                <span className="label">Notes · जानकारी</span>
+                <span className="label">Notes · जानकारी (optional)</span>
                 <input
                   className="field"
                   maxLength={500}
@@ -229,33 +321,20 @@ export default function MarketplacePage() {
                 List it · डालें
               </button>
             </form>
-          ) : (
-            <p className="glass p-4 text-sm opacity-70">
-              Sign in to list your produce or make an offer.
-              <span lang="hi" className="mt-1 block">
-                फसल डालने या ऑफर देने के लिए लॉगिन करें।
-              </span>
-            </p>
           )}
 
-          <div className="surface p-4">
-            <h2 className="mb-3 font-semibold">Filter</h2>
-            <label className="block text-sm">
-              <span className="label">Crop</span>
-              <CropSelect
-                catalog={catalog}
-                value={crop}
-                onChange={setCrop}
-                allLabel="All crops · सभी फसलें"
-              />
+          <div className="surface grid grid-cols-2 gap-3 p-4">
+            <label className="block min-w-0 text-sm">
+              <span className="label">Crop · फसल</span>
+              <CropSelect catalog={catalog} value={crop} onChange={setCrop} allLabel="All · सभी" />
             </label>
-            <label className="mt-3 block text-sm">
-              <span className="label">District</span>
+            <label className="block min-w-0 text-sm">
+              <span className="label">District · जिला</span>
               <input
                 className="field"
                 value={district}
                 onChange={(e) => setDistrict(e.target.value)}
-                placeholder="All districts"
+                placeholder="All · सभी"
                 list="market-districts"
               />
               <datalist id="market-districts">
@@ -271,126 +350,185 @@ export default function MarketplacePage() {
           </div>
         </aside>
 
-        <main>
-          {status === 'loading' && <p className="muted text-sm">Loading…</p>}
+        <section aria-labelledby="listings-title" className="min-w-0 space-y-3">
+          <h2 id="listings-title" className="pl-1 text-sm font-semibold">
+            Crops for sale · <span lang="hi">बिक्री के लिए फसलें</span>
+            {status === 'ready' && <span className="muted font-normal"> ({listings.length})</span>}
+          </h2>
 
-          {status === 'ready' && listings.length === 0 && (
-            <p className="surface p-8 text-center text-sm muted">
-              <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-navy-50 text-navy-700 dark:bg-navy-500/15 dark:text-navy-200">
-                <Icon name="basket" />
-              </span>
-              No produce listed yet for this filter.
-              <span lang="hi" className="mt-1 block">
-                अभी कोई फसल सूची में नहीं है।
+          {listed && (
+            <p className="flex items-start gap-2 rounded-xl bg-mandi-100 px-4 py-3 text-sm text-mandi-900 dark:bg-mandi-500/15 dark:text-mandi-200">
+              <Icon name="checkCircle" className="h-5 w-5 shrink-0" />
+              <span>
+                Listed. Buyers can now send you offers · <span lang="hi">आपकी फसल सूची में आ गई</span>
               </span>
             </p>
           )}
 
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {listings.map((listing, index) => (
-              <ListingCard
-                key={listing._id}
-                listing={listing}
-                index={index}
-                onSelect={openListing}
-              />
-            ))}
-          </div>
-
-          {selected && (
-            <section className="surface mt-6 p-5" data-testid="listing-detail">
-              <header className="flex items-start justify-between">
-                <div>
-                  <h2 className="text-lg font-semibold">
-                    {selected.crop} · {rupees(selected.askPricePerQuintal)}/qtl
-                  </h2>
-                  <p className="muted text-xs">
-                    {selected.quantityQuintal} quintal · {selected.location?.district} ·{' '}
-                    {selected.status}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="text-sm opacity-60 hover:opacity-100"
-                  onClick={() => setSelected(null)}
-                >
-                  Close
-                </button>
-              </header>
-
-              {isAuthenticated && !isOwner && selected.status === 'open' && (
-                <form onSubmit={submitOffer} className="mt-4 flex gap-2">
-                  <input
-                    className="field"
-                    type="number"
-                    min="1"
-                    required
-                    placeholder="Your offer per quintal"
-                    value={bid}
-                    onChange={(e) => setBid(e.target.value)}
-                  />
-                  <button type="submit" className="btn-primary whitespace-nowrap">
-                    Offer · ऑफर दें
-                  </button>
-                </form>
-              )}
-
-              <h3 className="mt-5 text-sm font-semibold text-soil-600 dark:text-soil-300">
-                Offers · ऑफर
-              </h3>
-              {offers.length === 0 ? (
-                <p className="muted mt-2 text-sm">No offers yet.</p>
-              ) : (
-                <ul className="mt-2 space-y-2">
-                  {offers.map((offer) => (
-                    <li
-                      key={offer._id}
-                      className="flex flex-wrap items-center gap-3 rounded-lg bg-black/5 p-3 text-sm dark:bg-white/5"
-                    >
-                      <span className="font-semibold">{rupees(offer.pricePerQuintal)}/qtl</span>
-                      <span className="muted">{offer.quantityQuintal} qtl</span>
-                      <span className="chip bg-black/10 dark:bg-white/10">{offer.status}</span>
-                      {offer.message && <span className="opacity-60">{offer.message}</span>}
-
-                      {isOwner && offer.status === 'pending' && (
-                        <span className="ml-auto flex gap-2">
-                          <button
-                            type="button"
-                            className="btn-primary px-3 py-1 text-xs"
-                            onClick={() => resolveOffer(offer, 'accept')}
-                          >
-                            Accept
-                          </button>
-                          <button
-                            type="button"
-                            className="btn-ghost px-3 py-1 text-xs"
-                            onClick={() => resolveOffer(offer, 'reject')}
-                          >
-                            Reject
-                          </button>
-                        </span>
-                      )}
-
-                      {!isOwner &&
-                        user &&
-                        String(offer.buyer) === String(user.id) &&
-                        offer.status === 'pending' && (
-                          <button
-                            type="button"
-                            className="btn-ghost ml-auto px-3 py-1 text-xs"
-                            onClick={() => resolveOffer(offer, 'withdraw')}
-                          >
-                            Withdraw
-                          </button>
-                        )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+          {error && !selected && (
+            <ErrorNote title="Something went wrong" hi="कुछ गड़बड़ हुई" detail={error} onRetry={load} />
           )}
-        </main>
+
+          {status === 'loading' && listings.length === 0 && (
+            <ul aria-label="Loading · लोड हो रहा है" className="space-y-3">
+              {[0, 1, 2].map((index) => (
+                <li key={index} className="skeleton h-24 rounded-2xl" />
+              ))}
+            </ul>
+          )}
+
+          {status === 'ready' && listings.length === 0 && (
+            <div className="surface p-8 text-center text-sm">
+              <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-navy-50 text-navy-700 dark:bg-navy-500/15 dark:text-navy-200">
+                <Icon name="basket" />
+              </span>
+              <p>No crops listed yet for this choice.</p>
+              <p lang="hi" className="muted mt-1">
+                अभी कोई फसल सूची में नहीं है।
+              </p>
+              {isAuthenticated && !selling && (
+                <button type="button" onClick={() => setSelling(true)} className="btn-subtle mt-4">
+                  <Icon name="plus" className="h-4 w-4" />
+                  Be the first to sell · पहले आप बेचें
+                </button>
+              )}
+            </div>
+          )}
+
+          {listings.length > 0 && (
+            <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+              {listings.map((listing) => (
+                <ListingCard
+                  key={listing._id}
+                  listing={listing}
+                  label={cropLabel(catalog, listing.crop)}
+                  onSelect={openListing}
+                />
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
+
+      {selected && (
+        <Sheet
+          title={`${selectedLabel.en} · ${rupees(selected.askPricePerQuintal)}/qtl`}
+          onClose={closeListing}
+          testId="listing-detail"
+        >
+          <p className="muted text-sm">
+            {selected.quantityQuintal} quintal
+            {selected.location?.district ? ` · ${selected.location.district}` : ''}
+            {selected.grade ? ` · ${selected.grade}` : ''}
+          </p>
+          <p className="mt-2 flex flex-wrap gap-1">
+            <StatusChip status={selected.status} table={LISTING_STATUS} />
+            <AskVsMandi
+              ask={selected.askPricePerQuintal}
+              reference={selected.mandiReferencePrice}
+            />
+          </p>
+          {selected.notes && (
+            <p className="mt-3 rounded-xl bg-soil-50 px-3 py-2 text-sm dark:bg-white/[0.04]">
+              {selected.notes}
+            </p>
+          )}
+
+          {isAuthenticated && !isOwner && selected.status === 'open' && (
+            <form onSubmit={submitOffer} className="mt-4">
+              <label htmlFor="offer-price" className="label">
+                Your offer, ₹ per quintal · आपका भाव
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="offer-price"
+                  className="field"
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  required
+                  value={bid}
+                  onChange={(e) => setBid(e.target.value)}
+                />
+                <button type="submit" className="btn-primary shrink-0">
+                  Offer · ऑफर दें
+                </button>
+              </div>
+            </form>
+          )}
+
+          {!isAuthenticated && selected.status === 'open' && (
+            <Link to="/login" state={{ from: '/market' }} className="btn-subtle mt-4 w-full">
+              Sign in to make an offer · ऑफर देने के लिए लॉगिन करें
+            </Link>
+          )}
+
+          {error && (
+            <p className="mt-3 rounded-lg bg-red-100 px-3 py-2 text-sm text-red-800 dark:bg-red-500/15 dark:text-red-300">
+              {error}
+            </p>
+          )}
+
+          <h3 className="mt-5 text-sm font-semibold">
+            Offers · <span lang="hi">ऑफर</span> ({offers.length})
+          </h3>
+          {offers.length === 0 ? (
+            <p className="muted mt-1 text-sm">
+              No offers yet · <span lang="hi">अभी कोई ऑफर नहीं</span>
+            </p>
+          ) : (
+            <ul className="mt-2 divide-y rounded-xl border">
+              {offers.map((offer) => (
+                <li
+                  key={offer._id}
+                  className="flex flex-wrap items-center gap-2 px-3 py-2.5 text-sm"
+                >
+                  <span className="font-semibold tabular-nums">
+                    {rupees(offer.pricePerQuintal)}/qtl
+                  </span>
+                  {offer.quantityQuintal != null && (
+                    <span className="muted tabular-nums">{offer.quantityQuintal} qtl</span>
+                  )}
+                  <StatusChip status={offer.status} table={OFFER_STATUS} />
+                  {offer.message && <span className="muted w-full text-xs">{offer.message}</span>}
+
+                  {isOwner && offer.status === 'pending' && (
+                    <span className="ml-auto flex gap-2">
+                      <button
+                        type="button"
+                        className="btn-primary min-h-[2.25rem] px-3 py-1 text-xs"
+                        onClick={() => resolveOffer(offer, 'accept')}
+                      >
+                        Accept · मंज़ूर
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-ghost min-h-[2.25rem] px-3 py-1 text-xs"
+                        onClick={() => resolveOffer(offer, 'reject')}
+                      >
+                        Reject · मना
+                      </button>
+                    </span>
+                  )}
+
+                  {!isOwner &&
+                    user &&
+                    String(offer.buyer) === String(user.id) &&
+                    offer.status === 'pending' && (
+                      <button
+                        type="button"
+                        className="btn-ghost ml-auto min-h-[2.25rem] px-3 py-1 text-xs"
+                        onClick={() => resolveOffer(offer, 'withdraw')}
+                      >
+                        Withdraw · वापस लें
+                      </button>
+                    )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Sheet>
+      )}
     </div>
   );
 }
