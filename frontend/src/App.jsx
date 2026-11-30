@@ -82,18 +82,13 @@ class RouteErrorBoundary extends Component {
   }
 }
 
-// While a page's code arrives: a seedling pushing up, not a spinner.
 const PageFallback = () => (
   <div className="flex flex-col items-center gap-3 p-16 text-sm" role="status">
-    <svg aria-hidden="true" width="44" height="52" viewBox="0 0 44 52">
-      <path d="M4 50 H40" className="stroke-harvest-600/60" strokeWidth="3" strokeLinecap="round" />
-      <g className="origin-base animate-grow">
-        <path d="M22 50 V22" className="stroke-mandi-600" strokeWidth="3" strokeLinecap="round" />
-        <path d="M22 30 C10 30 6 20 6 14 C16 14 22 20 22 30 Z" className="fill-mandi-500" />
-        <path d="M22 24 C34 24 38 14 38 8 C28 8 22 14 22 24 Z" className="fill-mandi-400" />
-      </g>
-    </svg>
-    <span className="opacity-60">Loading… लोड हो रहा है…</span>
+    <span
+      aria-hidden="true"
+      className="h-8 w-8 animate-spin rounded-full border-[3px] border-navy-100 border-t-navy-600 dark:border-navy-800 dark:border-t-navy-200"
+    />
+    <span className="muted">Loading… लोड हो रहा है…</span>
   </div>
 );
 
@@ -108,8 +103,9 @@ function RequireAuth({ children }) {
 export default function App() {
   const location = useLocation();
   return (
-    // On phones the bottom bar covers the last few lines, so the page ends above it.
-    <div className="flex min-h-screen flex-col pb-[calc(3.75rem+env(safe-area-inset-bottom))] lg:pb-0">
+    // On phones the floating bottom bar would cover the last few lines, so
+    // every page ends above it.
+    <div className="flex min-h-screen flex-col pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-0">
       <Navbar />
       <main className="flex-1">
         <RouteErrorBoundary>

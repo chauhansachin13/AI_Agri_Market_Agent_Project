@@ -1,0 +1,115 @@
+import { act, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { adviceFrom } from '../components/home/FarmingAdvice.jsx';
+import TodayPrices from '../components/home/TodayPrices.jsx';
+import { condition } from '../components/home/WeatherHero.jsx';
+import { AuthProvider } from '../context/AuthContext.jsx';
+import { resetCatalogCache } from '../hooks/useCatalog.js';
+import * as api from '../services/api.js';
+
+vi.mock('../services/api.js', () => ({
+  tokenStore: { get: () => null, set: () => {} },
+  me: vi.fn(),
+  catalog: () =>
+    Promise.resolve({
+      crops: [{ commodity: 'Onion', group: 'vegetable', labels: { en: 'Onion', hi: 'प्याज' } }],
+      states: [],
+    }),
+  mandiPrices: vi.fn(),
+}));
+
+const day = (rainfall_mm, max_temp_c = 30) => ({ day: '2026-12-01', rainfall_mm, max_temp_c, min_temp_c: 18 });
+
+describe('farming advice from the weather', () => {
+  it('calls dry days good for spraying, harvesting and the mandi', () => {
+    const advice = adviceFrom([day(0), day(0), day(1)]);
+    expect(advice.dry).toBe(true);
+    expect(advice.tasks.map((task) => task.status)).toEqual(['अच्छा', 'अच्छा', 'ठीक']);
+  });
+
+  it('says to wait with spraying and drying when rain is coming', () => {
+    const advice = adviceFrom([day(0), day(12), day(3)]);
+    expect(advice.dry).toBe(false);
+    expect(advice.message).toContain('15 मिमी');
+    expect(advice.tasks.map((task) => task.status)).toEqual(['रुकें', 'रुकें', 'ठीक']);
+  });
+
+  it('keeps produce at home in heavy rain', () => {
+    const advice = adviceFrom([day(80), day(0), day(0)]);
+    expect(advice.tasks[2].status).toBe('रुकें');
+    expect(advice.message).toContain('मंडी न ले जाएँ');
+  });
+
+  it('moves spraying to the cool of the day in a heat wave', () => {
+    const advice = adviceFrom([day(0, 42), day(0, 41), day(0, 39)]);
+    expect(advice.tasks[0].status).toBe('सुबह-शाम');
+  });
+
+  it('says nothing without a forecast', () => {
+    expect(adviceFrom([])).toBeNull();
+    expect(adviceFrom(undefined)).toBeNull();
+  });
+
+  it('names the day from its own figures', () => {
+    expect(condition(day(6)).hi).toBe('बारिश के आसार');
+    expect(condition(day(0, 39)).hi).toBe('तेज़ धूप');
+    expect(condition(day(0)).hi).toBe('साफ़ मौसम');
+  });
+});
+
+describe('TodayPrices', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+    resetCatalogCache();
+    api.mandiPrices.mockReset();
+  });
+
+  const renderPrices = () =>
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <TodayPrices state="Bihar" />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+
+  it('lists the best rate per crop with its price per kilo', async () => {
+    api.mandiPrices.mockImplementation(({ crop }) =>
+      Promise.resolve({
+        records:
+          crop === 'Onion'
+            ? [
+                { modal_price: 1400, market: 'Biharsharif', source: 'sample' },
+                { modal_price: 1470, market: 'Sahebganj', source: 'sample' },
+              ]
+            : [],
+      }),
+    );
+    renderPrices();
+    expect(await screen.findByText('₹1,470')).toBeInTheDocument();
+    expect(screen.getByText('₹14.70/किलो')).toBeInTheDocument();
+    expect(screen.getByText(/Sahebganj/)).toBeInTheDocument();
+    // Offline figures say so.
+    expect(screen.getByText('संदर्भ डेटा')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /प्याज/ })).toHaveAttribute('href', '/dashboard?crop=Onion');
+  });
+
+  it('shows nothing rather than a made-up rate when prices cannot be fetched', async () => {
+    api.mandiPrices.mockRejectedValue(new Error('offline'));
+    const { container } = renderPrices();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('does not call live figures reference data', async () => {
+    api.mandiPrices.mockResolvedValue({
+      records: [{ modal_price: 1470, market: 'Sahebganj', source: 'agmarknet' }],
+    });
+    renderPrices();
+    expect((await screen.findAllByText('₹1,470')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('संदर्भ डेटा')).not.toBeInTheDocument();
+  });
+});

@@ -1,22 +1,25 @@
 import { NavLink } from 'react-router-dom';
 
+import Icon from './Icon.jsx';
+
 /**
- * On a phone, the five things a farmer does, under the thumb: big icons with
- * a Hindi label, always one tap away. Less-used pages stay in the ☰ menu.
+ * On a phone, the five things a farmer does, under the thumb: a floating bar
+ * with a white pill behind the page you are on. Less-used pages stay in the
+ * menu at the top.
  */
 const TABS = [
-  { to: '/', icon: '🏠', hi: 'होम', en: 'Home', end: true },
-  { to: '/chat', icon: '💬', hi: 'पूछें', en: 'Ask' },
-  { to: '/dashboard', icon: '📊', hi: 'भाव', en: 'Prices' },
-  { to: '/market', icon: '🛒', hi: 'बाज़ार', en: 'Market' },
-  { to: '/alerts', icon: '🔔', hi: 'अलर्ट', en: 'Alerts' },
+  { to: '/', icon: 'home', hi: 'होम', en: 'Home', end: true },
+  { to: '/chat', icon: 'chat', hi: 'पूछें', en: 'Ask' },
+  { to: '/dashboard', icon: 'prices', hi: 'भाव', en: 'Prices' },
+  { to: '/market', icon: 'store', hi: 'बाज़ार', en: 'Market' },
+  { to: '/alerts', icon: 'bell', hi: 'अलर्ट', en: 'Alerts' },
 ];
 
 export default function BottomNav() {
   return (
     <nav
       aria-label="Main · मुख्य"
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-[rgb(var(--surface))]/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-12px_rgb(16_24_20_/_0.18)] backdrop-blur lg:hidden"
+      className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 rounded-2xl bg-navy-800 px-1 shadow-lift dark:bg-navy-900 dark:ring-1 dark:ring-white/10 lg:hidden"
     >
       <ul className="mx-auto grid max-w-md grid-cols-5">
         {TABS.map((tab) => (
@@ -25,23 +28,23 @@ export default function BottomNav() {
               to={tab.to}
               end={tab.end}
               aria-label={`${tab.en} · ${tab.hi}`}
-              className={({ isActive }) =>
-                `group flex min-h-[3.75rem] flex-col items-center justify-center gap-0.5 text-[0.7rem] font-medium transition-colors ${
-                  isActive ? 'text-mandi-700 dark:text-mandi-300' : 'muted'
-                }`
-              }
+              className="flex min-h-[3.75rem] flex-col items-center justify-center gap-1 text-[0.7rem]"
             >
               {({ isActive }) => (
                 <>
                   <span
                     aria-hidden="true"
-                    className={`flex h-8 w-12 items-center justify-center rounded-full text-xl transition-all duration-300 ease-smooth ${
-                      isActive ? 'scale-110 bg-mandi-500/15' : 'group-active:scale-90'
+                    className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-200 ${
+                      isActive ? 'bg-white text-navy-800' : 'text-white/70'
                     }`}
                   >
-                    {tab.icon}
+                    <Icon name={tab.icon} className="h-5 w-5" />
                   </span>
-                  <span lang="hi" aria-hidden="true" className="leading-none">
+                  <span
+                    lang="hi"
+                    aria-hidden="true"
+                    className={`leading-none ${isActive ? 'font-semibold text-white' : 'text-white/70'}`}
+                  >
                     {tab.hi}
                   </span>
                 </>

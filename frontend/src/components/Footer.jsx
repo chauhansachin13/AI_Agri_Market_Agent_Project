@@ -20,30 +20,13 @@ const SOURCES = [
 
 export default function Footer() {
   return (
-    <footer className="mt-auto border-t bg-[rgb(var(--surface-muted))]">
-      {/* A tractor on its way to the mandi, along a dirt track. With reduced
-          motion it is simply parked at the start of the road. */}
-      <div aria-hidden="true" className="relative h-12 overflow-hidden">
-        <div className="absolute inset-x-0 bottom-3 border-b-2 border-dashed border-harvest-600/30" />
-        <div className="absolute bottom-3.5 left-0 animate-drive">
-          <div className="relative animate-bump">
-            <span className="inline-block -scale-x-100 text-3xl">🚜</span>
-            {[0, 1, 2].map((puff) => (
-              <span
-                key={puff}
-                className="absolute -left-3 bottom-1 h-2 w-2 animate-firefly rounded-full bg-harvest-600/30 blur-[1px]"
-                style={{ animationDuration: '1.4s', animationDelay: `${-puff * 0.45}s` }}
-              />
-            ))}
-          </div>
-        </div>
-      </div>
-      <div className="container-page pb-12 pt-6">
+    // Phone apps have no footer: on a phone the menu holds these links.
+    <footer className="mt-auto hidden border-t bg-[rgb(var(--surface))] lg:block">
+      <div className="container-page py-10">
         <div className="grid gap-10 md:grid-cols-[1.5fr_1fr_1fr]">
           <div>
-            <p className="group flex items-center gap-2 font-bold tracking-tight">
-              <span aria-hidden="true" className="inline-block group-hover:animate-wiggle">🌾</span>
-              Agri Market AI
+            <p className="font-semibold">
+              <span lang="hi">मंडी सहायक</span> · Agri Market AI
             </p>
             <p className="muted mt-3 max-w-sm text-sm leading-relaxed">
               Government-grounded mandi intelligence for Indian farmers, in seven languages,

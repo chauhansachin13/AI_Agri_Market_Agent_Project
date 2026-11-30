@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { resetTilt, tiltCard } from '../components/motion/pointer.js';
+import Icon from '../components/Icon.jsx';
 import { CropSelect } from '../components/Pickers.jsx';
 import useCatalog from '../hooks/useCatalog.js';
 import * as api from '../services/api.js';
@@ -31,10 +31,7 @@ function AskVsMandi({ ask, reference }) {
 function ListingCard({ listing, onSelect, index }) {
   return (
     <article
-      className="surface card-hover spotlight animate-pop-in p-4 transition-transform duration-200 ease-out"
-      style={{ animationDelay: `${Math.min(index * 45, 300)}ms` }}
-      onPointerMove={tiltCard}
-      onPointerLeave={resetTilt}
+      className="surface card-hover p-4"
       data-testid="listing-card"
     >
       <header className="flex items-start justify-between gap-2">
@@ -278,9 +275,9 @@ export default function MarketplacePage() {
           {status === 'loading' && <p className="muted text-sm">Loading…</p>}
 
           {status === 'ready' && listings.length === 0 && (
-            <p className="surface animate-pop-in p-8 text-center text-sm muted">
-              <span aria-hidden="true" className="mb-3 block animate-float text-4xl">
-                🧺
+            <p className="surface p-8 text-center text-sm muted">
+              <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-navy-50 text-navy-700 dark:bg-navy-500/15 dark:text-navy-200">
+                <Icon name="basket" />
               </span>
               No produce listed yet for this filter.
               <span lang="hi" className="mt-1 block">
@@ -338,7 +335,7 @@ export default function MarketplacePage() {
                 </form>
               )}
 
-              <h3 className="mt-5 text-sm font-semibold uppercase tracking-wide opacity-60">
+              <h3 className="mt-5 text-sm font-semibold text-soil-600 dark:text-soil-300">
                 Offers · ऑफर
               </h3>
               {offers.length === 0 ? (

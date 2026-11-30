@@ -47,8 +47,8 @@ export default function ReasoningPanel({ response, open = true }) {
   if (!response) {
     return (
       <aside className="surface p-5" data-testid="reasoning-panel-empty">
-        <h2 className="text-sm font-semibold uppercase tracking-wide opacity-60">
-          AI Reasoning · सोचने का तरीका
+        <h2 className="text-sm font-semibold text-soil-600 dark:text-soil-300">
+          जवाब कैसे निकला · How it was worked out
         </h2>
         <p className="mt-3 text-sm opacity-70">
           Ask a question and every step the assistant takes will appear here.
@@ -69,8 +69,8 @@ export default function ReasoningPanel({ response, open = true }) {
   return (
     <aside className="surface min-w-0 p-5" data-testid="reasoning-panel">
       <header className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wide opacity-60">
-          AI Reasoning · सोचने का तरीका
+        <h2 className="text-sm font-semibold text-soil-600 dark:text-soil-300">
+          जवाब कैसे निकला · How it was worked out
         </h2>
         <span className={`chip ${status.className}`}>{status.en}</span>
       </header>
@@ -104,7 +104,7 @@ export default function ReasoningPanel({ response, open = true }) {
                   transition={{ delay: Math.min(index * 0.04, 0.4) }}
                   className="rounded-lg border-l-2 border-mandi-500/60 bg-white/40 p-2.5 dark:bg-white/5"
                 >
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-mandi-700 dark:text-mandi-300">
+                  <p className="text-xs font-semibold text-navy-700 dark:text-navy-200">
                     {actor}
                   </p>
                   <p className="mt-0.5 whitespace-pre-wrap text-sm opacity-90">{detail}</p>
@@ -117,7 +117,7 @@ export default function ReasoningPanel({ response, open = true }) {
 
       {claims.length > 0 && (
         <section className="mt-5">
-          <h3 className="text-xs font-semibold uppercase tracking-wide opacity-60">
+          <h3 className="text-xs font-semibold text-soil-600 dark:text-soil-300">
             Fact check · तथ्य जाँच
           </h3>
           <ul className="mt-2 space-y-1.5" data-testid="fact-check-claims">
@@ -139,7 +139,7 @@ export default function ReasoningPanel({ response, open = true }) {
 
       {response.retrieved_context?.length > 0 && (
         <section className="mt-5">
-          <h3 className="text-xs font-semibold uppercase tracking-wide opacity-60">
+          <h3 className="text-xs font-semibold text-soil-600 dark:text-soil-300">
             Historical context retrieved
           </h3>
           <ul className="muted mt-2 space-y-1 text-xs">

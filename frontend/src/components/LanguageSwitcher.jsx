@@ -28,7 +28,7 @@ export const LANGUAGE_OPTIONS = [
   { code: 'ta', name: 'தமிழ்', english_name: 'Tamil' },
 ];
 
-export default function LanguageSwitcher({ compact = false }) {
+export default function LanguageSwitcher({ compact = false, tone = 'light' }) {
   const { language, setLanguage } = useAuth();
   const [languages, setLanguages] = useState(LANGUAGE_OPTIONS);
 
@@ -51,7 +51,14 @@ export default function LanguageSwitcher({ compact = false }) {
     <label className={compact ? 'text-xs' : 'block text-sm'} data-testid="language-switcher">
       <span className="sr-only">Answer language</span>
       <select
-        className={compact ? 'field px-2 py-1 text-xs' : 'field'}
+        className={
+          tone === 'dark'
+            ? // On the navy bar: a quiet control that still reads as one.
+              'h-9 rounded-lg border border-white/25 bg-white/10 px-2 text-xs font-medium text-white focus:outline-none focus:ring-2 focus:ring-white/40 [&>option]:text-soil-900'
+            : compact
+              ? 'field px-2 py-1 text-xs'
+              : 'field'
+        }
         value={language}
         onChange={(event) => setLanguage(event.target.value)}
         aria-label="Answer language"

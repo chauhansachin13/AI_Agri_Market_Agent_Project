@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import ChatBot from '../components/ChatBot.jsx';
+import Icon from '../components/Icon.jsx';
 import MandiCard from '../components/MandiCard.jsx';
 import ReasoningPanel from '../components/ReasoningPanel.jsx';
 import { useQuery } from '../context/QueryContext.jsx';
@@ -28,21 +29,21 @@ export default function ChatPage() {
             aria-controls="reasoning"
             className="btn-ghost w-full justify-between lg:hidden"
           >
-            <span>
-              🔍 How was this worked out? · <span lang="hi">कैसे सोचा?</span>
+            <span className="flex items-center gap-2">
+              <Icon name="info" className="h-4 w-4" />
+              <span lang="hi">जवाब कैसे निकला?</span>
+              <span className="muted font-normal">How it was worked out</span>
             </span>
-            <span aria-hidden="true" className={`transition-transform ${showWork ? 'rotate-180' : ''}`}>
-              ⌄
-            </span>
+            <Icon name="chevronDown" className={`h-4 w-4 transition-transform ${showWork ? 'rotate-180' : ''}`} />
           </button>
         )}
-        <div id="reasoning" className={showWork || !latest ? '' : 'hidden lg:block'}>
+        <div id="reasoning" className={showWork ? '' : 'hidden lg:block'}>
           <ReasoningPanel response={latest} />
         </div>
 
         {latest?.live_mandi_prices?.length > 0 && (
           <section>
-            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide opacity-60">
+            <h2 className="mb-2 text-sm font-semibold text-soil-600 dark:text-soil-300">
               Prices used in this answer
             </h2>
             <div className="space-y-3">
@@ -61,7 +62,7 @@ export default function ChatPage() {
 
         {latest?.buyers?.length > 0 && (
           <section className="surface p-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wide opacity-60">
+            <h2 className="text-sm font-semibold text-soil-600 dark:text-soil-300">
               Buyers · खरीदार
             </h2>
             <ul className="mt-3 space-y-3">

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 import MandiCard from '../components/MandiCard.jsx';
 import { CropSelect, DistrictSelect, StateSelect } from '../components/Pickers.jsx';
@@ -9,7 +10,9 @@ import { useAuth } from '../context/AuthContext.jsx';
 export default function Dashboard() {
   const { user } = useAuth();
   const catalog = useCatalog();
-  const [crop, setCrop] = useState('Tomato');
+  // A crop tapped on the home screen arrives here already chosen.
+  const [searchParams] = useSearchParams();
+  const [crop, setCrop] = useState(searchParams.get('crop') || 'Tomato');
   const [state, setState] = useState(user?.location?.state || 'Bihar');
   const [district, setDistrict] = useState(user?.location?.district || '');
   const [records, setRecords] = useState([]);

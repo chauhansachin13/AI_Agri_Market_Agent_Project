@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useQuery } from '../context/QueryContext.jsx';
 import { SPEECH_TAGS, suggestionsFor } from '../data/questions.js';
 import { useVoice } from '../hooks/useVoice.js';
+import Icon from './Icon.jsx';
 
 /**
  * The one thing the home page is for: asking. Type or speak, press the
@@ -34,20 +35,18 @@ export default function AskBox() {
   const quick = suggestionsFor(language === 'auto' ? 'hi' : language).slice(0, 3);
 
   return (
-    <div className="mt-8 max-w-xl">
+    <div className="mt-3">
       <form
         onSubmit={(event) => {
           event.preventDefault();
           go(draft);
         }}
-        className="flex items-center gap-2 rounded-2xl border-2 border-mandi-500/40 bg-[rgb(var(--surface))] p-2 shadow-lift transition-colors focus-within:border-mandi-500"
+        className="flex items-center gap-1.5 rounded-2xl border bg-soil-50 p-1.5 transition-colors focus-within:border-navy-500 focus-within:bg-[rgb(var(--surface))] dark:bg-white/[0.04]"
       >
         <label htmlFor="home-ask" className="sr-only">
           Ask about your crop · अपनी फसल के बारे में पूछिए
         </label>
-        <span aria-hidden="true" className="pl-2 text-xl">
-          🌾
-        </span>
+        <Icon name="search" className="ml-2 h-5 w-5 shrink-0 text-soil-400" />
         <input
           id="home-ask"
           value={draft}
@@ -63,8 +62,10 @@ export default function AskBox() {
             onClick={voice.listening ? voice.stop : voice.start}
             aria-pressed={voice.listening}
             aria-label={voice.listening ? 'Stop listening' : 'Speak your question · बोलकर पूछें'}
-            className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-xl transition ${
-              voice.listening ? 'bg-red-600 text-white' : 'bg-mandi-50 hover:bg-mandi-100 dark:bg-mandi-500/15'
+            className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors ${
+              voice.listening
+                ? 'bg-red-600 text-white'
+                : 'text-navy-700 hover:bg-soil-200/70 dark:text-navy-200 dark:hover:bg-white/10'
             }`}
           >
             {voice.listening &&
@@ -76,15 +77,13 @@ export default function AskBox() {
                   style={{ animationDelay: `${ring * 0.8}s` }}
                 />
               ))}
-            <span aria-hidden="true" className="relative">
-              {voice.listening ? '⏹' : '🎤'}
-            </span>
+            <Icon name={voice.listening ? 'stop' : 'mic'} className="relative h-5 w-5" />
           </button>
         )}
         <button
           type="submit"
           disabled={!draft.trim()}
-          className="btn-primary shine-on-hover h-12 shrink-0 px-4 text-base sm:px-5"
+          className="btn-primary h-11 shrink-0 px-4 sm:px-5"
         >
           पूछें
           {/* On a phone the button stays short; its name is the same everywhere. */}
@@ -104,7 +103,7 @@ export default function AskBox() {
             <button
               type="button"
               onClick={() => go(question)}
-              className="rounded-full border border-mandi-600/25 bg-[rgb(var(--surface))]/80 px-3 py-1.5 text-sm transition hover:-translate-y-0.5 hover:border-mandi-500/50 hover:bg-mandi-50 dark:hover:bg-white/5"
+              className="rounded-full border px-3 py-1.5 text-left text-sm text-navy-800 transition-colors hover:border-navy-300 hover:bg-navy-50 active:bg-navy-100 dark:text-navy-100 dark:hover:bg-white/5"
             >
               {question}
             </button>

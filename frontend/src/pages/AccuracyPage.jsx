@@ -42,9 +42,7 @@ function Bars({ rows }) {
           </div>
           <div className="mt-1 h-1.5 rounded-full bg-soil-100 dark:bg-soil-800" aria-hidden="true">
             <div
-              className={`reveal-bar h-1.5 rounded-full ${
-                best ? 'bg-gradient-to-r from-mandi-500 to-harvest-400' : 'bg-soil-400'
-              }`}
+              className={`h-1.5 rounded-full ${best ? 'bg-navy-600 dark:bg-navy-300' : 'bg-soil-400'}`}
               style={{ width: `${value * 100}%` }}
             />
           </div>
@@ -70,18 +68,15 @@ function Comparison({ label, hint, before, after }) {
         <span className="tabular-nums">
           <span className="muted">{percent(before)}</span>
           <span aria-hidden="true" className="muted mx-1.5">→</span>
-          <span className="font-semibold text-mandi-700 dark:text-mandi-400">{percent(after)}</span>
+          <span className="font-semibold text-navy-800 dark:text-navy-100">{percent(after)}</span>
         </span>
       </div>
       <div className="mt-1.5 space-y-1" aria-hidden="true">
         <div className="h-1.5 rounded-full bg-soil-100 dark:bg-soil-800">
-          <div className="reveal-bar h-1.5 rounded-full bg-soil-400" style={{ width: `${before * 100}%` }} />
+          <div className="h-1.5 rounded-full bg-soil-400" style={{ width: `${before * 100}%` }} />
         </div>
         <div className="h-1.5 rounded-full bg-soil-100 dark:bg-soil-800">
-          <div
-            className="reveal-bar h-1.5 rounded-full bg-gradient-to-r from-mandi-500 to-harvest-400"
-            style={{ width: `${after * 100}%` }}
-          />
+          <div className="h-1.5 rounded-full bg-navy-600 dark:bg-navy-300" style={{ width: `${after * 100}%` }} />
         </div>
       </div>
     </div>
@@ -95,7 +90,7 @@ function Legend({ before, after }) {
         <span className="inline-block h-2 w-4 rounded-full bg-soil-400" /> {before}
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="inline-block h-2 w-4 rounded-full bg-mandi-500" /> {after}
+        <span className="inline-block h-2 w-4 rounded-full bg-navy-600 dark:bg-navy-300" /> {after}
       </span>
     </p>
   );
@@ -103,7 +98,7 @@ function Legend({ before, after }) {
 
 function Section({ eyebrow, title, hi, children }) {
   return (
-    <section className="surface reveal p-6 sm:p-8">
+    <section className="surface p-5 sm:p-7">
       <p className="eyebrow">{eyebrow}</p>
       <h2 className="mt-1 text-xl sm:text-2xl">{title}</h2>
       {hi && (

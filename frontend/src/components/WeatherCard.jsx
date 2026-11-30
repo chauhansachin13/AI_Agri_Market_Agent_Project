@@ -9,19 +9,16 @@ import WeatherIcon from './WeatherIcon.jsx';
 
 const RISK = {
   disruption: {
-    icon: '🌧️',
     en: 'Supply may be disrupted',
     hi: 'आवक घट सकती है',
     className: 'bg-blue-100 text-blue-900 dark:bg-blue-900/30 dark:text-blue-200',
   },
   surplus: {
-    icon: '☀️',
     en: 'Arrivals may increase',
     hi: 'आवक बढ़ सकती है',
     className: 'bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200',
   },
   normal: {
-    icon: '🌤️',
     en: 'No weather disruption expected',
     hi: 'मौसम से दिक्कत नहीं',
     className: 'bg-mandi-100 text-mandi-900 dark:bg-mandi-900/30 dark:text-mandi-200',
