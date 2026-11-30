@@ -6,14 +6,8 @@ import { useQuery } from '../context/QueryContext.jsx';
 import useCatalog from '../hooks/useCatalog.js';
 import { useLocation } from '../hooks/useLocation.js';
 import { useVoice } from '../hooks/useVoice.js';
+import { SPEECH_TAGS, suggestionsFor } from '../data/questions.js';
 import ConfidenceBar from './ConfidenceBar.jsx';
-
-// Recognition tags per language. Bhojpuri and Maithili have no dedicated
-// recogniser, so they borrow Hindi — imperfect, and better than nothing.
-const SPEECH_TAGS = {
-  en: 'en-IN', hi: 'hi-IN', bho: 'hi-IN', mai: 'hi-IN',
-  mr: 'mr-IN', bn: 'bn-IN', ta: 'ta-IN',
-};
 
 // The few words the chat itself says, in the language of the answer beside
 // them. Bhojpuri and Maithili fall back to Hindi, as the answers' own
@@ -39,54 +33,6 @@ const WORDS = {
 
 export const word = (key, language) =>
   WORDS[key][language] || WORDS[key][language === 'bho' || language === 'mai' ? 'hi' : 'en'];
-
-// One tap asks the question. Each language gets questions about its own
-// region's crops and mandis; Bhojpuri and Maithili use the Hindi set.
-const SUGGESTIONS = {
-  en: [
-    'What is the tomato price in Bihar?',
-    'Should I sell onions now or wait?',
-    'What is the MSP of wheat this year?',
-    'How do I store onions so they do not rot?',
-    'Who is buying wheat near Patna?',
-    'What will the weather be in Patna this week?',
-  ],
-  hi: [
-    'बिहार में टमाटर का क्या रेट है?',
-    'क्या मुझे अभी प्याज बेच देना चाहिए?',
-    'इस साल गेहूं का MSP कितना है?',
-    'प्याज को सड़ने से कैसे बचाएं?',
-    'पटना के पास गेहूं कौन खरीद रहा है?',
-    'इस हफ्ते पटना में मौसम कैसा रहेगा?',
-  ],
-  mr: [
-    'नाशिकमध्ये कांद्याचा भाव काय आहे?',
-    'कांदा आता विकू की थांबू?',
-    'यंदा सोयाबीनचा हमीभाव किती आहे?',
-    'कांदा जास्त दिवस कसा साठवावा?',
-    'नाशिकमध्ये कांदा कोण खरेदी करतो?',
-    'या आठवड्यात पुण्यात हवामान कसे राहील?',
-  ],
-  bn: [
-    'হুগলিতে আলুর দাম কত?',
-    'আলু এখন বিক্রি করব নাকি অপেক্ষা করব?',
-    'এ বছর ধানের এমএসপি কত?',
-    'আলু কীভাবে রাখব যাতে নষ্ট না হয়?',
-    'বর্ধমানে ধান কে কিনছে?',
-    'এই সপ্তাহে কলকাতায় আবহাওয়া কেমন থাকবে?',
-  ],
-  ta: [
-    'கோயம்புத்தூரில் தக்காளி விலை என்ன?',
-    'இப்போது வெங்காயம் விற்கலாமா, காத்திருக்கலாமா?',
-    'இந்த ஆண்டு நெல்லுக்கு ஆதரவு விலை என்ன?',
-    'வெங்காயம் அழுகாமல் எப்படி சேமிப்பது?',
-    'தஞ்சாவூரில் நெல் யார் வாங்குகிறார்கள்?',
-    'இந்த வாரம் மதுரையில் வானிலை எப்படி இருக்கும்?',
-  ],
-};
-
-const suggestionsFor = (language) =>
-  SUGGESTIONS[language] || SUGGESTIONS[language === 'en' ? 'en' : 'hi'];
 
 // A source's passage, cut at a word near `limit`. Not CSS line-clamp: its
 // -webkit-box layout reports the whole passage on one line as its minimum
@@ -516,7 +462,8 @@ export default function ChatBot() {
             <span className="muted">सोच रहा हूँ…</span>
           </div>
         )}
-        <div ref={endRef} />
+        {/* Room for the sticky box and the bottom bar when scrolled here. */}
+        <div ref={endRef} className="scroll-mb-40 lg:scroll-mb-0" />
       </div>
 
       {topic.length > 0 && (
@@ -535,13 +482,19 @@ export default function ChatBot() {
         </div>
       )}
 
-      <form onSubmit={submit} className="mt-3 flex items-end gap-2">
+      {/* On a phone the box to ask in stays above the bottom bar, wherever
+          the conversation is scrolled to; on a wide screen it sits below it. */}
+      <form
+        onSubmit={submit}
+        className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 mt-3 flex items-end gap-2 rounded-2xl border bg-[rgb(var(--surface))]/95 p-2 shadow-lift backdrop-blur lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none lg:backdrop-blur-none"
+      >
         <label className="sr-only" htmlFor="chat-input">
           Ask a question about mandi prices
         </label>
         <input
           id="chat-input"
-          className="field"
+          className="field h-12 text-base"
+          enterKeyHint="send"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           placeholder={language === 'en' ? 'Ask about mandi prices…' : 'मंडी भाव पूछिए…'}
@@ -553,7 +506,9 @@ export default function ChatBot() {
           <button
             type="button"
             onClick={voice.listening ? voice.stop : voice.start}
-            className={`btn relative ${voice.listening ? 'bg-red-600 text-white' : 'btn-ghost'}`}
+            className={`btn relative h-12 w-12 shrink-0 p-0 text-xl ${
+              voice.listening ? 'bg-red-600 text-white' : 'bg-mandi-50 hover:bg-mandi-100 dark:bg-mandi-500/15'
+            }`}
             aria-pressed={voice.listening}
             aria-label={voice.listening ? 'Stop listening' : 'Speak your question'}
             title={voice.listening ? 'Stop' : 'Speak'}
@@ -572,7 +527,11 @@ export default function ChatBot() {
           </button>
         )}
 
-        <button type="submit" className="btn-primary shine-on-hover group" disabled={pending || !draft.trim()}>
+        <button
+          type="submit"
+          className="btn-primary shine-on-hover group h-12 shrink-0 text-base"
+          disabled={pending || !draft.trim()}
+        >
           {pending ? '…' : 'भेजें'}
           <svg
             aria-hidden="true"

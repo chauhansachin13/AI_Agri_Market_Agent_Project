@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 
+import AskBox from '../components/AskBox.jsx';
 import ChatDemo from '../components/ChatDemo.jsx';
 import FarmScene from '../components/FarmScene.jsx';
 import CountUp from '../components/motion/CountUp.jsx';
@@ -151,24 +152,15 @@ function Hero() {
             shows you the working.
           </p>
 
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link
-              to="/chat"
-              className="btn-primary shine-on-hover group px-5 py-3 text-base"
-            >
-              सवाल पूछें · Ask the assistant
-              <span aria-hidden="true" className="transition-transform duration-300 group-hover:translate-x-1">
-                →
-              </span>
-            </Link>
-            <Link to="/dashboard" className="btn-ghost group bg-[rgb(var(--surface))]/60 px-5 py-3 text-base backdrop-blur">
-              <span aria-hidden="true" className="inline-block group-hover:animate-wiggle">📊</span>
-              मंडी भाव देखें · Live prices
-            </Link>
-          </div>
+          {/* The main thing to do here is ask, so the box is right here. */}
+          <AskBox />
 
-          <p className="muted mt-6 text-xs">
-            No account needed to ask. Runs without any API key.
+          <p className="muted mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+            <Link to="/dashboard" className="group inline-flex items-center gap-1.5 font-medium text-mandi-700 hover:underline dark:text-mandi-300">
+              <span aria-hidden="true" className="inline-block group-hover:animate-wiggle">📊</span>
+              मंडी भाव देखें · See today's prices
+            </Link>
+            <span className="text-xs">No sign-in needed · बिना लॉगिन के पूछें</span>
           </p>
         </div>
 

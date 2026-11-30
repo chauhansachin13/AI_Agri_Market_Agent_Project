@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import ChatBot from '../components/ChatBot.jsx';
 import MandiCard from '../components/MandiCard.jsx';
 import ReasoningPanel from '../components/ReasoningPanel.jsx';
@@ -5,6 +7,9 @@ import { useQuery } from '../context/QueryContext.jsx';
 
 export default function ChatPage() {
   const { latest } = useQuery();
+  // On a phone the agents' working is one tap away instead of a long panel
+  // under every answer; on a wide screen it sits beside the chat.
+  const [showWork, setShowWork] = useState(false);
 
   return (
     <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-8 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -15,7 +20,25 @@ export default function ChatPage() {
       </div>
 
       <div className="space-y-4">
-        <ReasoningPanel response={latest} />
+        {latest && (
+          <button
+            type="button"
+            onClick={() => setShowWork((value) => !value)}
+            aria-expanded={showWork}
+            aria-controls="reasoning"
+            className="btn-ghost w-full justify-between lg:hidden"
+          >
+            <span>
+              🔍 How was this worked out? · <span lang="hi">कैसे सोचा?</span>
+            </span>
+            <span aria-hidden="true" className={`transition-transform ${showWork ? 'rotate-180' : ''}`}>
+              ⌄
+            </span>
+          </button>
+        )}
+        <div id="reasoning" className={showWork || !latest ? '' : 'hidden lg:block'}>
+          <ReasoningPanel response={latest} />
+        </div>
 
         {latest?.live_mandi_prices?.length > 0 && (
           <section>

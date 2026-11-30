@@ -1,6 +1,7 @@
 import { Component, Suspense, lazy } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 
+import BottomNav from './components/BottomNav.jsx';
 import Footer from './components/Footer.jsx';
 import Navbar from './components/Navbar.jsx';
 import HomePage from './pages/HomePage.jsx';
@@ -107,7 +108,8 @@ function RequireAuth({ children }) {
 export default function App() {
   const location = useLocation();
   return (
-    <div className="flex min-h-screen flex-col">
+    // On phones the bottom bar covers the last few lines, so the page ends above it.
+    <div className="flex min-h-screen flex-col pb-[calc(3.75rem+env(safe-area-inset-bottom))] lg:pb-0">
       <Navbar />
       <main className="flex-1">
         <RouteErrorBoundary>
@@ -138,6 +140,7 @@ export default function App() {
         </RouteErrorBoundary>
       </main>
       <Footer />
+      <BottomNav />
     </div>
   );
 }
