@@ -41,6 +41,11 @@ ROMANISED_MARKERS: dict[str, dict[str, float]] = {
             "abhi", "sahi", "koi", "bhai", "batao", "bataye", "bataiye", "wala", "wale",
             "wali", "ruku", "rukun", "karu", "karun", "tak", "raha", "rahi", "rahe", "hoga",
             "hogi", "milega", "agle", "pichle", "hafte", "mahine", "saal", "rupaye", "kilo",
+            # Pronouns, light verbs and the words of a support-price question;
+            # without them "tum kaun ho" and "claim kaise kare" read as English.
+            "tum", "ho", "hum", "kare", "karen", "karein", "karna", "kitni", "kaisa", "kaisi",
+            "kyon", "nahi", "nahin", "hota", "hoti", "hote", "lagta", "lagti", "milta", "milti",
+            "samarthan", "mulya", "sarkar", "sarkari", "accha",
         ), 1.0),
         **dict.fromkeys(("bhav", "bhaw", "bhaav", "bhao", "daam", "kimat", "keemat"), 2.0),
         "mandi": 0.5,
@@ -50,7 +55,8 @@ ROMANISED_MARKERS: dict[str, dict[str, float]] = {
     "mr": {
         **dict.fromkeys(("aahe", "ahe", "kiti", "kasa", "mala", "pahije", "kanda",
                          "cha bhav", "sanga", "kay", "kandyala", "kandyacha", "kuthe",
-                         "vikayla", "thambu", "viku"), 1.0),
+                         "vikayla", "thambu", "viku", "adharbhut", "hamibhav", "kadhi",
+                         "kashi", "kase", "karaychi", "karayche"), 1.0),
         **dict.fromkeys(("la", "cha", "chi", "che"), 0.5),
     },
     "bn": {
@@ -70,6 +76,25 @@ _DUAL_USE_CROPS = frozenset({
 })
 
 
+# English function words. A question with none of them and one Indic marker
+# is not English.
+_ENGLISH_WORDS = frozenset({
+    "what", "is", "are", "was", "were", "the", "a", "an", "of", "in", "on", "for", "to",
+    "from", "how", "much", "many", "should", "would", "could", "i", "my", "me", "we", "our",
+    "you", "your", "will", "can", "do", "does", "did", "which", "where", "when", "why",
+    "who", "there", "this", "that", "these", "those", "it", "and", "or", "but", "with",
+    "at", "by", "today", "now", "near", "tell",
+})
+
+# A Latin word ending in the Marathi genitive, on a stem long enough not to be
+# chance: Hindi "socha", "bache" and "pucha" are too short to match. Matched on
+# folded text, where "chi" is "ci"; a bare "-ace" is left out, because English
+# "replace" and "marketplace" end that way.
+_MARATHI_GENITIVE = re.compile(
+    r"(?<= )[a-z]{3,}(?:a(?:ci|ca)|ya(?:ci|ca|ce)|o(?:ci|ca|ce))(?= )"
+)
+
+
 def _romanised_weights() -> dict[str, dict[str, float]]:
     """Marker weights folded with the matcher's spelling rules, built once."""
     global _ROMANISED_FOLDED
@@ -86,12 +111,41 @@ def _romanised_weights() -> dict[str, dict[str, float]]:
             if " " in form or key in claimed:
                 continue  # "aloor" is Bengali, "kanda" Marathi
             weight = 0.5 if form in _DUAL_USE_CROPS else 1.0
-            folded["hi"].setdefault(key, weight)
+            if key not in folded["hi"]:
+                folded["hi"][key] = weight
+                _CROP_MARKERS.add(key)
         _ROMANISED_FOLDED = folded
     return _ROMANISED_FOLDED
 
 
 _ROMANISED_FOLDED: dict[str, dict[str, float]] | None = None
+_NAMES: frozenset[str] | None = None
+
+
+def _known_names() -> frozenset[str]:
+    """Every crop and place name, folded, one word each.
+
+    A word that is itself a name is never an inflection: "Pollachi" and
+    "tapioca" end like a Marathi genitive, and इलायची (cardamom) like the
+    Marathi "-ायची", but they are a town and two crops.
+    """
+    global _NAMES
+    if _NAMES is None:
+        from ..nlp.crops import CROPS
+        from ..nlp.textnorm import normalise
+        from ..nlp.vocab import place_pairs
+
+        surfaces = [form for crop in CROPS for form in crop.surface_forms()]
+        surfaces += [form for form, _ in place_pairs()]
+        _NAMES = frozenset(
+            word for form in surfaces if form for word in normalise(form).split()
+        )
+    return _NAMES
+
+
+# The Hindi markers that are only crop names. Indian English says "masoor dal"
+# and "bhindi" too, so these never decide a question on their own.
+_CROP_MARKERS: set[str] = set()
 
 
 def script_of(text: str) -> str:
@@ -182,7 +236,10 @@ def _marker_scores(text: str, codes: tuple[str, ...]) -> dict[str, int]:
         # Morphological signals count as strongly as a diagnostic word: an
         # inflection is at least as reliable an indicator as a lexical item.
         for pattern in spec.marker_patterns:
-            if re.search(pattern, text):
+            if any(
+                normalise(match.group(0)) not in _known_names()
+                for match in re.finditer(pattern, text)
+            ):
                 hits += 2
 
         if code == "mai":
@@ -230,9 +287,24 @@ def detect_language(text: str) -> str:
         code: sum(weight for marker, weight in markers.items() if f" {marker} " in padded)
         for code, markers in _romanised_weights().items()
     }
+    # The fused Marathi genitive: "mungachi" (of moong), "kandyacha".
+    genitives = [w for w in _MARATHI_GENITIVE.findall(padded) if w not in _known_names()]
+    romanised["mr"] += 2 * len(genitives)
     best_romanised = max(romanised, key=lambda code: romanised[code])
     if romanised[best_romanised] >= 2:
         return best_romanised
+    # One marker is enough when nothing else in the question is English:
+    # "rate batao" is Hindi, however short. A crop name is not such a marker.
+    words = set(padded.split())
+    if not _ENGLISH_WORDS & words:
+        core = {
+            code: sum(w for m, w in markers.items() if m in words and m not in _CROP_MARKERS)
+            for code, markers in _romanised_weights().items()
+        }
+        core["mr"] += 2 * len(genitives)
+        best_core = max(core, key=lambda code: core[code])
+        if core[best_core] >= 1:
+            return best_core
 
     try:  # pragma: no cover - optional dependency
         from langdetect import DetectorFactory, detect

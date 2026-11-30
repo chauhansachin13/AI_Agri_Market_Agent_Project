@@ -21,14 +21,25 @@ import logging
 import time
 
 from ..config import get_settings
+from ..nlp import location as location_nlp
+from ..nlp.crops import BY_COMMODITY
+from ..nlp.intents import score_intents
+from ..nlp.lexicon import CROP_HINDI_LABEL, STATE_DISTRICTS
+from ..nlp.topics import ONLY_WITHOUT_CROP, detect_topic, topic_scores
+from ..rag import knowledge
+from ..rag.knowledge import phrases
 from ..schemas import (
     AgentResponse,
+    AnswerPart,
+    ConversationContext,
     ForecastPointModel,
     GeoPoint,
+    LocationContext,
     NetRealisationRow,
     PersonalisationNote,
     PriceForecast,
     QueryRequest,
+    Source,
     WeatherDay,
     WeatherSignal,
 )
@@ -41,8 +52,9 @@ from ..tools import (
     vector_tool,
     weather_tool,
 )
-from .answer import AnswerGenerationAgent
+from .answer import _PRICE_PARTS, AnswerGenerationAgent, clarification, follow_ups
 from .llm import get_llm
+from .plan import plan_answer, settle_topic
 from .specialists import (
     AgentContext,
     BuyerConnectAgent,
@@ -183,14 +195,31 @@ class ReActOrchestrator:
                 typical_quantity_quintal=request.profile.typical_quantity_quintal,
             )
 
+        # What the question is about decides what is worth fetching, so it is
+        # settled first: the previous turn fills in what this one left unsaid,
+        # the topic is read, the index is searched, and the plan is made.
+        self._carry_over(context, request.context)
+        context.topic = settle_topic(
+            request.query, context.nlp, detect_topic(request.query, context.nlp.crop)
+        )
+        context.nlp.topic = context.topic.name
+        if context.topic:
+            context.observe(
+                self.name, f"The question is about '{context.topic.name}', not only a price."
+            )
+        self.retrieval_agent.run(context)
+        context.plan = plan_answer(request.query, context.nlp, context.topic, context.hits)
+
         self._gather_evidence(context)
 
-        agentic_steps = self._run_agentic_loop(request, context)
-        if agentic_steps:
-            context.reasoning_steps.extend(agentic_steps)
+        if context.plan.mode in ("market", "knowledge"):
+            agentic_steps = self._run_agentic_loop(request, context)
+            if agentic_steps:
+                context.reasoning_steps.extend(agentic_steps)
 
         self.reasoning_agent.run(context)
-        self.sell_agent.run(context)
+        if context.plan.advise:
+            self.sell_agent.run(context)
 
         answers, primary, status = self.answer_agent.run(context)
 
@@ -198,18 +227,83 @@ class ReActOrchestrator:
         return self._assemble(context, answers, primary, status, elapsed_ms)
 
     # ----------------------------------------------------------------- #
-    def _gather_evidence(self, context: AgentContext) -> None:
-        """Invoke the data-gathering agents the detected intent calls for.
+    def _carry_over(self, context: AgentContext, previous: ConversationContext | None) -> None:
+        """Fill what a follow-up left unsaid from the previous turn.
 
-        Prices and history are fetched for every intent — a buyer question is
+        After "onion price in Nashik", "should I sell?" is about Nashik onions.
+        Only gaps are filled: a crop or place named in the new question wins.
+        And only for a question that is recognisably a follow-up — "thank you"
+        after a price answer must not be answered with the price again.
+        """
+        if previous is None:
+            return
+        nlp = context.nlp
+        asked_market = sum(score_intents(context.query).values()) > 0
+        asked_topic = any(score > 0 for score in topic_scores(context.query).values())
+        named_place = nlp.location.resolved_by == "text"
+        if not (asked_market or asked_topic or nlp.crop or named_place):
+            return
+
+        # The weather is the same whatever is grown, so a question about it
+        # keeps the place but never takes the crop: carrying "wheat" into
+        # "weather tomorrow in Pune" turned it into a wheat price question.
+        crop_free = detect_topic(context.query, None).name in ONLY_WITHOUT_CROP
+        if nlp.crop is None and previous.crop in BY_COMMODITY and not crop_free:
+            nlp.crop = previous.crop
+            nlp.crop_hindi = CROP_HINDI_LABEL.get(previous.crop)
+            context.carried.append("crop")
+        elif nlp.crop is not None and not asked_market and not asked_topic and previous.intent:
+            # "And tomato?" asks the previous question again about a new crop.
+            nlp.intent = previous.intent
+            context.carried.append("intent")
+
+        state, district = previous.state, previous.district
+        if not named_place and state in STATE_DISTRICTS:
+            if district not in STATE_DISTRICTS[state]:
+                district = None
+            nlp.location = LocationContext(
+                state=state, district=district, resolved_by="context", confidence=0.8
+            )
+            context.nearby_districts = (
+                location_nlp.nearest_districts(state, district) if district else []
+            )
+            context.carried.append("place")
+
+        if context.carried:
+            context.observe(
+                self.name,
+                "Continuing the conversation: took the "
+                + " and ".join(context.carried)
+                + " from the previous question.",
+            )
+
+    # ----------------------------------------------------------------- #
+    def _gather_evidence(self, context: AgentContext) -> None:
+        """Invoke the data-gathering agents the plan calls for.
+
+        A market answer fetches prices for every intent — a buyer question is
         far more useful when the answer also says what the crop is fetching —
         but the eNAM lookup is reserved for the intents that actually need it,
-        since it is the slowest upstream call.
+        since it is the slowest upstream call. A knowledge answer fetches only
+        what bears on it: prices beside a support price, nothing beside an
+        explanation of eNAM.
         """
         intent = context.nlp.intent
+        plan = context.plan
+
+        if plan.depth == "none":
+            # No prices to fetch, but a question about buyers still gets them.
+            if intent == "buyer_search" and plan.mode in ("market", "knowledge"):
+                self.buyer_agent.run(context)
+            return
+
+        if plan.depth == "weather":
+            self.weather_agent.run(context)
+            return
 
         self.mandi_agent.run(context)
-        self.retrieval_agent.run(context)
+        if plan.depth == "prices":
+            return
 
         if intent in ("buyer_search", "sell_advice"):
             self.buyer_agent.run(context)
@@ -282,6 +376,8 @@ class ReActOrchestrator:
         elapsed_ms: int,
     ) -> AgentResponse:
         best = context.prices[0] if context.prices else None
+        if context.plan.mode == "overview":
+            best = None  # several crops: no single mandi is "the best"
 
         return AgentResponse(
             intent=context.nlp.intent,
@@ -324,6 +420,14 @@ class ReActOrchestrator:
             search_snippets=context.search_snippets,
             elapsed_ms=elapsed_ms,
             degraded=context.degraded,
+            answer_mode=context.plan.mode,  # type: ignore[arg-type]
+            topic=context.topic.name,
+            state=context.nlp.location.state,
+            district=context.nlp.location.district,
+            answer_parts=[AnswerPart(kind=kind, text=text) for kind, text in context.answer_parts],
+            sources=_sources(context, primary),
+            follow_ups=follow_ups(context, primary),
+            clarification=clarification(context, primary),
         )
 
     @staticmethod
@@ -334,7 +438,27 @@ class ReActOrchestrator:
         are of the intent, whether the location was pinned down, whether real
         price records were found, and whether the claims survived fact-checking.
         """
+        if context.plan.mode in ("clarify", "help"):
+            return 0.0  # nothing was claimed, so there is nothing to be confident of
+        if context.plan.mode == "knowledge":
+            # The answer is a card from the knowledge base, so its confidence
+            # is how sure we are that it is the card the question was about:
+            # a detected topic is a deliberate match, word overlap a weaker one.
+            # Any price quoted beside it carries its own provenance note.
+            card = knowledge.get(context.plan.lead)
+            base = {"official": 0.92, "reference": 0.82, "estimate": 0.72}[card.authority]
+            if not context.topic:
+                coverage = max(
+                    (h["coverage"] for h in context.hits
+                     if h["metadata"].get("id") == context.plan.lead),
+                    default=0.5,
+                )
+                base *= 0.6 + 0.4 * min(coverage, 1.0)
+            return round(base, 3)
+
         signals: list[float] = [context.nlp.intent_confidence]
+        if context.topic:
+            signals[0] = max(signals[0], 0.9)
         signals.append(context.nlp.location.confidence)
         signals.append(1.0 if context.prices else 0.0)
 
@@ -355,6 +479,61 @@ class ReActOrchestrator:
             score *= 0.85
 
         return round(min(max(score, 0.0), 1.0), 3)
+
+
+def _sources(context: AgentContext, language: str) -> list[Source]:
+    """The passages the answer rests on, in the answer's language."""
+    out: list[Source] = []
+    for card_id in context.used_cards:
+        card = knowledge.get(card_id)
+        if card is None:
+            continue
+        if card_id == context.plan.lead and context.plan.no_msp:
+            text = knowledge.no_msp_sentence(context.nlp.crop, language)
+        else:
+            text = knowledge.render(card_id, language, asked=context.nlp.crop)
+        out.append(
+            Source(
+                id=card_id, kind=card.kind, title=knowledge.title(card_id, language),
+                text=text, source=card.source, url=card.url, authority=card.authority,
+            )
+        )
+
+    kinds = {kind for kind, _ in context.answer_parts}
+    if "weather" in kinds and context.weather is not None and context.plan.mode == "knowledge":
+        outlook = context.weather
+        where = ", ".join(p for p in (outlook.district, outlook.state) if p)
+        out.append(
+            Source(
+                id="weather", kind="weather",
+                title=phrases.TITLES["weather"].get(language) or phrases.TITLES["weather"]["en"],
+                text=f"{where} · {len(outlook.days)} days",
+                source=(
+                    "Open-Meteo forecast" if outlook.live
+                    else "Seasonal climatology — not a live forecast"
+                ),
+                url="https://open-meteo.com" if outlook.live else None,
+                authority="reference" if outlook.live else "estimate",
+            )
+        )
+    quoted_price = bool(kinds & _PRICE_PARTS) if context.answer_parts else bool(context.prices)
+    if quoted_price and context.prices:
+        best = context.prices[0]
+        live = context.price_source == "agmarknet"
+        out.append(
+            Source(
+                id="price", kind="price",
+                title=phrases.TITLES["price"].get(language) or phrases.TITLES["price"]["en"],
+                text=f"{best.market}, {best.district} · {best.arrival_date}",
+                source=(
+                    "Agmarknet, Government of India" if live
+                    else "Offline reference dataset — not live prices"
+                ),
+                url="https://agmarknet.gov.in" if live else None,
+                authority="official" if live else "estimate",
+            )
+        )
+    return out
 
 
 def _forecast_model(forecast) -> PriceForecast | None:

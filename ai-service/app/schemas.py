@@ -19,6 +19,11 @@ FactCheckStatus = Literal["verified", "partially_verified", "insufficient_eviden
 # report identifies as excluded: Bhojpuri, Maithili, Marathi, Bengali, Tamil.
 Language = Literal["hi", "en", "bho", "mai", "mr", "bn", "ta"]
 
+# How a question was answered. "market" is the Section 4.7 answer built from
+# live prices; the others exist so the system never dresses up a question it
+# cannot answer as a price quote.
+AnswerMode = Literal["market", "knowledge", "overview", "clarify", "help"]
+
 SupplyRisk = Literal["disruption", "surplus", "normal"]
 PricePressure = Literal["upward", "downward", "neutral"]
 
@@ -26,6 +31,22 @@ PricePressure = Literal["upward", "downward", "neutral"]
 class GeoPoint(BaseModel):
     latitude: float = Field(..., ge=-90, le=90)
     longitude: float = Field(..., ge=-180, le=180)
+
+
+class ConversationContext(BaseModel):
+    """What the previous answer in this conversation was about.
+
+    Sent back by the client so a follow-up can leave things unsaid: after
+    "onion price in Nashik", "should I sell?" is about Nashik onions. Each
+    field only fills a gap — anything the new question names itself wins.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    crop: str | None = None
+    state: str | None = None
+    district: str | None = None
+    intent: Intent | None = None
 
 
 class QueryRequest(BaseModel):
@@ -40,6 +61,7 @@ class QueryRequest(BaseModel):
     # Sent by the client per request and never persisted here, which is what
     # keeps personalisation local (§6.3).
     profile: FarmerProfileInput | None = None
+    context: ConversationContext | None = None
 
 
 class PriceRecord(BaseModel):
@@ -193,11 +215,53 @@ class NLPResult(BaseModel):
     language: Language
     intent: Intent
     intent_confidence: float = Field(0.0, ge=0.0, le=1.0)
+    # The knowledge topic the question is about — "msp", "season", "storage" —
+    # or None for a plain market question.
+    topic: str | None = None
     crop: str | None = None
     crop_hindi: str | None = None
     quantity_value: float | None = None
     quantity_unit: str | None = None
     location: LocationContext = Field(default_factory=LocationContext)
+
+
+class AnswerPart(BaseModel):
+    """One sentence of the answer and what it is, so a client can lay it out."""
+
+    kind: str
+    text: str
+
+
+class Source(BaseModel):
+    """A passage the answer rests on, in the answer's language where one exists."""
+
+    id: str
+    kind: str                 # "msp" | "season" | "guide" | "price" | "weather"
+    title: str
+    text: str = ""
+    source: str = ""
+    url: str | None = None
+    authority: str = "reference"   # "official" | "reference" | "estimate"
+
+
+class FollowUp(BaseModel):
+    """A next question worth asking, phrased so that it can be sent as it is."""
+
+    kind: str
+    label: str
+    query: str
+
+
+class CropOption(BaseModel):
+    commodity: str
+    label: str
+
+
+class Clarification(BaseModel):
+    """What the question left out, and choices that would complete it."""
+
+    need: Literal["crop", "place"] = "crop"
+    options: list[CropOption] = Field(default_factory=list)
 
 
 class AgentResponse(BaseModel):
@@ -231,6 +295,16 @@ class AgentResponse(BaseModel):
     search_snippets: list[str] = Field(default_factory=list)
     elapsed_ms: int = 0
     degraded: bool = False
+    # Retrieval-augmented answering. None of these replace a Section 4.7
+    # field; a client that ignores them sees the same response as before.
+    answer_mode: AnswerMode = "market"
+    topic: str | None = None
+    state: str | None = None
+    district: str | None = None
+    answer_parts: list[AnswerPart] = Field(default_factory=list)
+    sources: list[Source] = Field(default_factory=list)
+    follow_ups: list[FollowUp] = Field(default_factory=list)
+    clarification: Clarification | None = None
 
 
 class HealthResponse(BaseModel):

@@ -102,7 +102,16 @@ def test_vector_tool_retrieves_attributed_context(store):
 
 
 def test_vector_tool_honours_k(store):
-    assert len(vector_tool.TOOL(query="wheat price", k=3).data["hits"]) == 3
+    result = vector_tool.TOOL(query="wheat price", crop="Wheat", k=3)
+    assert len(result.data["hits"]) == 3
+
+
+def test_vector_tool_does_not_pad_with_unrelated_passages(store):
+    # k is a ceiling. A question nothing in the index bears on gets nothing,
+    # rather than the k nearest passages about something else.
+    result = vector_tool.TOOL(query="who won the cricket match yesterday", k=5)
+    assert not result.ok
+    assert result.data["hits"] == []
 
 
 # --- EMA maths --------------------------------------------------------------

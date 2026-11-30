@@ -196,6 +196,11 @@ _SHORT_SUFFIXES = {
 }
 
 
+# Folded spellings ("chi" folds to "ci"); "-ace" is left out because English
+# words end that way.
+_LATIN_GENITIVE = ("aci", "aca", "ci", "ca", "ce")
+
+
 # Case endings in general, for preferring the reading that leaves a real one.
 _ALL_SUFFIXES = {
     "deva": _SHORT_SUFFIXES["deva"] + ("मध्ये", "मधे", "ला", "त", "चा", "चि", "चे", "च्या",
@@ -245,7 +250,12 @@ class Match:
 def _indic_variants(key: str, script: str, hindi_oblique: bool) -> list[tuple[str, bool]]:
     """The citation form plus the oblique stems that inflection produces."""
     variants = [(key, False)]
-    if len(key) >= 4 and key[-1] in _FINAL_SIGNS.get(script, ""):
+    # Tamil keeps a final vowel before a case ending and adds a glide
+    # (மதுரை -> மதுரையில், கயா -> கயாவில்); only a final -u is dropped
+    # (பருப்பு -> பருப்பில்). Dropping -ai made நெல்லை (Tirunelveli) match
+    # நெல்லுக்கு, "for paddy".
+    elidable = "ு்" if script == "taml" else _FINAL_SIGNS.get(script, "")
+    if len(key) >= 4 and key[-1] in elidable:
         stem = key[:-1]
         if stem[-1] not in _FINAL_SIGNS.get(script, "") and len(stem) >= 3:
             variants.append((stem, True))
@@ -317,8 +327,10 @@ class Matcher:
         nxt = text[end]
         if entry.script == "latin":
             rest = text[end:].split(" ", 1)[0]
-            # English plurals: onions, tomatoes, potatos.
-            return rest in ("s", "es")
+            # English plurals (onions, tomatoes) and, on a name long enough not
+            # to be a coincidence, the romanised Marathi genitive: "mungachi"
+            # (of moong), "kandyacha".
+            return rest in ("s", "es") or (len(entry.key) >= 4 and rest in _LATIN_GENITIVE)
         if script_of_char(nxt) != entry.script and not nxt.isalpha():
             return not entry.continuation
         if entry.continuation or len(entry.key) >= 4:
@@ -406,6 +418,24 @@ def mask(norm: str, spans: Iterable[tuple[int, int]]) -> str:
         for i in range(start, min(end, len(chars))):
             chars[i] = " "
     return "".join(chars)
+
+
+def without_spans(text: str, spans: Iterable[tuple[int, int]]) -> str:
+    """The words of ``text`` as typed, minus those inside spans of its folded form.
+
+    Used to take the crop and place names out of a question once the parser
+    has resolved them, leaving the words that say what is being asked.
+    """
+    spans = list(spans)
+    words = sorted(_raw_words(text).items())
+    kept: list[str] = []
+    for position, (offset, word) in enumerate(words):
+        # A folded word ends one character before the next one starts.
+        end = words[position + 1][0] - 1 if position + 1 < len(words) else offset + len(word) + 64
+        if any(offset < stop and end > start for start, stop in spans):
+            continue
+        kept.append(word)
+    return " ".join(kept)
 
 
 def edit_distance(a: str, b: str, limit: int = 2) -> int:

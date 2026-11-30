@@ -34,10 +34,31 @@ def crop_matches(text: str) -> list[Match]:
     return crop_matcher().best(mask(norm, place_spans(norm, raw=text)), folded=True, raw=text)
 
 
+# "aam" is mango, and also "common" (aam aadmi, aam taur par), and it folds onto
+# English "am". So it is not in the crop table: it is read as mango only in a
+# question that is about the market.
+_AAM = re.compile(r"(?<![a-z])aam(?:on|o)?(?![a-z])")
+_AAM_NOT = frozenset({"aadmi", "admi", "log", "logon", "taur", "tor", "janta", "baat", "party"})
+
+
+def _romanised_mango(text: str) -> bool:
+    from .intents import score_intents  # deferred: intents reads crops
+
+    lowered = text.lower()
+    for match in _AAM.finditer(lowered):
+        following = lowered[match.end():].split()
+        if following and following[0].strip("?,.!") in _AAM_NOT:
+            continue
+        return sum(score_intents(text).values()) > 0
+    return False
+
+
 def extract_crop(text: str) -> tuple[str | None, str | None]:
     """Return ``(agmarknet_commodity, hindi_label)`` for the first crop named."""
     matches = crop_matches(text)
     if not matches:
+        if _romanised_mango(text):
+            return "Mango", CROP_HINDI_LABEL.get("Mango")
         return None, None
     commodity = str(matches[0].value)
     return commodity, CROP_HINDI_LABEL.get(commodity)
@@ -49,6 +70,8 @@ def extract_all_crops(text: str) -> list[str]:
     for match in crop_matches(text):
         if match.value not in found:
             found.append(str(match.value))
+    if not found and _romanised_mango(text):
+        found.append("Mango")
     return found
 
 

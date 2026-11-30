@@ -8,24 +8,46 @@ Two generation paths produce the same schema:
     filled directly from the verified data.
 
 The template path is not a stub. It is the guaranteed-grounded generator:
-every number it emits is copied from a fetched record, so it cannot
-hallucinate by construction, and because only numbers and proper nouns cross
-the language boundary, no figure can be corrupted in translation. It runs
-whenever no LLM is configured, for every language without exception, and it is
-also the safety net when the LLM's output fails fact-checking.
+every number it emits is copied from a fetched record or a knowledge card, so
+it cannot hallucinate by construction, and because only numbers and proper
+nouns cross the language boundary, no figure can be corrupted in translation.
+It runs whenever no LLM is configured, for every language without exception,
+and it is also the safety net when the LLM's output fails fact-checking.
+
+An answer is assembled from parts, in the order a farmer needs them: what was
+asked for first — a card from the knowledge base when the question is about
+the support price, the season, storage or how the mandi works — then the
+market data that bears on it. A question the system cannot answer gets a
+request for the missing crop, or a plain statement of what it can do, never a
+price nobody asked about.
 """
 
 from __future__ import annotations
 
 import logging
 
+from ..data.weather import HEAT_STRESS_C
 from ..i18n.registry import crop_label, get_language, template
+from ..nlp.crops import BY_COMMODITY
 from ..nlp.lexicon import localise_place
-from ..schemas import FactCheckStatus, Language
+from ..rag import knowledge
+from ..rag.knowledge.seasons import SEASON_BY_COMMODITY
+from ..schemas import Clarification, CropOption, FactCheckStatus, FollowUp, Language
 from .llm import GROUNDING_RULES, get_llm
 from .specialists import AgentContext, FactCheckAgent
 
 logger = logging.getLogger(__name__)
+
+# Crops offered when a question names none and the farmer's own are unknown.
+COMMON_CROPS = ("Onion", "Potato", "Tomato", "Wheat", "Paddy(Dhan)(Common)", "Maize")
+
+# Parts of an answer that quote a mandi price, and so need its provenance note.
+_PRICE_PARTS = frozenset({"price", "others", "msp_compare", "overview"})
+
+# A day with at least this much rain is called a rainy day in an answer (the
+# IMD floor for "light rain").
+RAINY_DAY_MM = 2.5
+
 
 def _format_number(value: float) -> str:
     return f"{value:.0f}"
@@ -56,43 +78,115 @@ def _location_label(context: AgentContext, language: str) -> str:
     return context.location_label
 
 
+def weather_sentences(outlook, language: str, where: str, lead: bool = True) -> list[str]:
+    """The forecast in the reader's own language, built from its figures.
+
+    With ``lead`` the window and tomorrow are described first, for a question
+    about the weather itself; without it only what affects the market is said,
+    for a sentence inside a price answer. Every language gets its own words:
+    the summary the weather tool writes exists only in English and Hindi.
+    """
+    days = list(getattr(outlook, "days", None) or [])
+    if not days:
+        return []
+    sentences: list[str] = []
+    wet = sum(1 for d in days if d.rainfall_mm >= RAINY_DAY_MM)
+    rain = _format_number(sum(d.rainfall_mm for d in days))
+    if lead:
+        source = template(language, "weather_live" if outlook.live else "weather_typical")
+        sentences.append(template(language, "weather_outlook" if wet else "weather_dry").format(
+            where=where, days=len(days), source=source, wet=wet, rain=rain,
+            low=_format_number(min(d.min_temp_c for d in days)),
+            high=_format_number(max(d.max_temp_c for d in days)),
+        ))
+        if len(days) > 1:
+            tomorrow = days[1]
+            sentences.append(template(language, "weather_tomorrow").format(
+                rain=_format_number(tomorrow.rainfall_mm),
+                low=_format_number(tomorrow.min_temp_c),
+                high=_format_number(tomorrow.max_temp_c),
+            ))
+    if outlook.heavy_rain_days:
+        sentences.append(template(language, "weather_heavy").format(heavy=outlook.heavy_rain_days))
+    elif outlook.supply_risk == "disruption" and not lead:
+        sentences.append(template(language, "weather_wet").format(wet=wet, rain=rain))
+    if outlook.heat_stress_days:
+        sentences.append(template(language, "weather_heat").format(
+            hot=outlook.heat_stress_days, limit=_format_number(HEAT_STRESS_C),
+        ))
+    return sentences
+
+
+def _use(context: AgentContext, card_id: str) -> None:
+    """Record that the answer quotes a card, for the fact-checker and the source list."""
+    if card_id not in context.used_cards:
+        context.used_cards.append(card_id)
+
+
 # --------------------------------------------------------------------------- #
 # Template generation
 # --------------------------------------------------------------------------- #
-def render_answer(context: AgentContext, language: str) -> str:
-    """Assemble the answer for one language from the registry templates."""
+def _price_part(context: AgentContext, language: str) -> tuple[str, str]:
+    best = context.prices[0]
+    return (
+        "price",
+        template(language, "price").format(
+            crop=crop_label(language, context.nlp.crop),
+            price=_format_number(best.modal_price),
+            market=best.market,
+            district=best.district,
+            where=_location_label(context, language),
+            date=best.arrival_date,
+        ),
+    )
+
+
+def _advice_part(context: AgentContext, language: str) -> tuple[str, str] | None:
+    if not context.prediction:
+        return None
+    key = "sell" if context.prediction.recommendation == "SELL" else "wait"
+    return (
+        "advice",
+        template(language, key).format(
+            reason=context.prediction.reason.rstrip(". "),
+            confidence=f"{context.prediction.confidence * 100:.0f}",
+        ),
+    )
+
+
+def _seasonal_part(context: AgentContext, language: str) -> tuple[str, str] | None:
+    """When the crop's price is usually highest, and where this month falls."""
+    crop = context.nlp.crop
+    row = SEASON_BY_COMMODITY.get(crop or "")
+    if row is None or not (row.high or row.peak):
+        return None
+    parts = ("high", "now") if row.high else ("peak", "now")
+    sentences = knowledge.season_sentences(crop, language, parts=parts)
+    if not sentences:
+        return None
+    _use(context, f"season:{crop}")
+    return "season", " ".join(sentences)
+
+
+def _market_parts(context: AgentContext, language: str) -> list[tuple[str, str]]:
+    """The Section 4.7 answer: price, advice, trend, forecast, weather, buyers."""
     crop = crop_label(language, context.nlp.crop)
     where = _location_label(context, language)
-    sentences: list[str] = []
+    parts: list[tuple[str, str]] = []
 
     if context.prices:
-        best = context.prices[0]
-        sentences.append(
-            template(language, "price").format(
-                crop=crop,
-                price=_format_number(best.modal_price),
-                market=best.market,
-                district=best.district,
-                where=where,
-                date=best.arrival_date,
-            )
-        )
+        parts.append(_price_part(context, language))
         if len(context.prices) > 1:
             listed = "; ".join(
                 f"{r.market} {_format_number(r.modal_price)}" for r in context.prices[1:4]
             )
-            sentences.append(template(language, "others").format(listed=listed))
-    else:
-        sentences.append(template(language, "none").format(crop=crop, where=where))
+            parts.append(("others", template(language, "others").format(listed=listed)))
+    elif context.plan.depth != "none":
+        parts.append(("none", template(language, "none").format(crop=crop, where=where)))
 
-    if context.prediction:
-        key = "sell" if context.prediction.recommendation == "SELL" else "wait"
-        sentences.append(
-            template(language, key).format(
-                reason=context.prediction.reason.rstrip(". "),
-                confidence=f"{context.prediction.confidence * 100:.0f}",
-            )
-        )
+    advice = _advice_part(context, language)
+    if advice:
+        parts.append(advice)
 
     if context.trend:
         direction = template(
@@ -101,47 +195,269 @@ def render_answer(context: AgentContext, language: str) -> str:
                 context.trend.direction
             ],
         )
-        sentences.append(
+        parts.append((
+            "trend",
             template(language, "trend").format(
                 direction=direction,
                 ema7=_format_number(context.trend.ema_7),
                 ema30=_format_number(context.trend.ema_30),
-            )
-        )
+            ),
+        ))
 
     if context.forecast and context.forecast.points:
         final = context.forecast.points[-1]
         change = context.forecast.expected_change_pct
-        sentences.append(
+        parts.append((
+            "forecast",
             template(language, "forecast").format(
                 value=_format_number(final.value),
                 horizon=final.horizon,
                 change=f"{change:+.1f}" if change is not None else "0.0",
                 lower=_format_number(final.lower),
                 upper=_format_number(final.upper),
-            )
-        )
+            ),
+        ))
+
+    # What the knowledge base adds to a forward-looking answer: the season.
+    if context.nlp.intent in ("sell_advice", "trend_analysis"):
+        seasonal = _seasonal_part(context, language)
+        if seasonal:
+            parts.append(seasonal)
 
     # Weather is only worth a sentence when it actually implies something.
     if context.weather and context.weather.supply_risk != "normal":
-        note = context.weather.summary_hi if language != "en" else context.weather.summary
-        sentences.append(template(language, "weather").format(weather=note))
+        note = " ".join(weather_sentences(context.weather, language, where, lead=False))
+        if note:
+            parts.append(("weather", template(language, "weather").format(weather=note)))
 
     if context.buyers:
         names = ", ".join(b.apmc_name for b in context.buyers[:3])
-        sentences.append(template(language, "buyers").format(where=where, names=names))
+        parts.append(("buyers", template(language, "buyers").format(where=where, names=names)))
+    return parts
 
-    if context.degraded:
-        sentences.append(template(language, "degraded"))
 
-    return " ".join(s for s in sentences if s)
+def _msp_comparison(context: AgentContext, language: str) -> tuple[str, str] | None:
+    """How today's best mandi rate stands against the support price."""
+    support = knowledge.msp_value(context.nlp.crop)
+    if support is None or not context.prices:
+        return None
+    best = context.prices[0]
+    price = round(best.modal_price)
+    gap = abs(price - support)
+    # Within one percent the two are the same price for any practical purpose.
+    key = "msp_equal" if gap <= 0.01 * support else ("msp_below" if price < support else "msp_above")
+    return (
+        "msp_compare",
+        template(language, key).format(
+            where=_location_label(context, language),
+            market=best.market,
+            price=_format_number(price),
+            gap=_format_number(gap),
+        ),
+    )
+
+
+def _knowledge_parts(context: AgentContext, language: str) -> list[tuple[str, str]]:
+    """The card that answers the question, then the market data that bears on it."""
+    plan = context.plan
+    crop = context.nlp.crop
+    topic = context.topic.name
+    parts: list[tuple[str, str]] = []
+
+    # A weather question about a known place is answered with the forecast
+    # first, then the card on what weather does to prices.
+    if topic == "weather" and context.weather is not None:
+        where = _location_label(context, language)
+        parts.extend(("weather", s) for s in weather_sentences(context.weather, language, where))
+
+    if plan.no_msp:
+        parts.append(("knowledge", knowledge.no_msp_sentence(crop, language)))
+    else:
+        parts.append(("knowledge", knowledge.render(plan.lead, language, asked=crop)))
+    _use(context, plan.lead)
+
+    if topic == "msp" and not plan.no_msp:
+        comparison = _msp_comparison(context, language)
+        if comparison:
+            parts.append(comparison)
+        if knowledge.msp_value(crop) is not None:
+            parts.append(("note", template(language, "msp_where")))
+    elif plan.depth != "none" and context.prices:
+        parts.append(_price_part(context, language))
+        if topic == "transport" and len(context.prices) > 1:
+            listed = "; ".join(
+                f"{r.market} {_format_number(r.modal_price)}" for r in context.prices[1:4]
+            )
+            parts.append(("others", template(language, "others").format(listed=listed)))
+
+    if plan.advise:
+        advice = _advice_part(context, language)
+        if advice:
+            parts.append(advice)
+
+    # Where to take it: only for a question about selling to the government.
+    if topic == "procurement" and context.buyers:
+        names = ", ".join(b.apmc_name for b in context.buyers[:3])
+        parts.append((
+            "buyers",
+            template(language, "buyers").format(
+                where=_location_label(context, language), names=names
+            ),
+        ))
+    return parts
+
+
+def overview_rows(context: AgentContext) -> list:
+    """The best-paying record for each crop traded near the place, up to six."""
+    best: dict[str, object] = {}
+    for record in context.prices:
+        current = best.get(record.commodity)
+        if current is None or record.modal_price > current.modal_price:
+            best[record.commodity] = record
+    return list(best.values())[:6]
+
+
+def _overview_parts(context: AgentContext, language: str) -> list[tuple[str, str]]:
+    rows = overview_rows(context)
+    if not rows:
+        return [("clarify", template(language, "clarify_crop"))]
+    listed = "; ".join(
+        f"{crop_label(language, r.commodity)} {_format_number(r.modal_price)} ({r.market})"
+        for r in rows
+    )
+    return [
+        (
+            "overview",
+            template(language, "overview").format(
+                where=_location_label(context, language), listed=listed
+            ),
+        ),
+        ("clarify", template(language, "clarify_crop")),
+    ]
+
+
+def render_parts(context: AgentContext, language: str) -> list[tuple[str, str]]:
+    """The answer for one language as (kind, sentence) pairs, in reading order."""
+    mode = context.plan.mode
+    if mode == "help":
+        return [("help", template(language, "help"))]
+    if mode == "clarify":
+        return [("clarify", template(language, f"clarify_{context.plan.need}"))]
+    if mode == "overview":
+        parts = _overview_parts(context, language)
+    elif mode == "knowledge":
+        parts = _knowledge_parts(context, language)
+    else:
+        parts = _market_parts(context, language)
+
+    if context.degraded and any(kind in _PRICE_PARTS for kind, _ in parts):
+        parts.append(("note", template(language, "degraded")))
+    return [(kind, text) for kind, text in parts if text]
+
+
+def render_answer(context: AgentContext, language: str) -> str:
+    """Assemble the answer for one language from the registry templates."""
+    return " ".join(text for _, text in render_parts(context, language))
+
+
+# --------------------------------------------------------------------------- #
+# What to ask next, and what to ask for
+# --------------------------------------------------------------------------- #
+def follow_ups(context: AgentContext, language: str) -> list[FollowUp]:
+    """Up to four next questions about the same crop, each ready to send.
+
+    The questions name no crop: the client sends the conversation's context
+    back with them, so "Sell or wait?" is understood as being about the crop
+    just discussed. Only questions the system has a real answer to are offered.
+    """
+    crop = context.nlp.crop
+    if not crop or context.plan.mode in ("clarify", "help", "overview"):
+        return []
+    intent, topic = context.nlp.intent, context.topic.name
+    asked_market = context.plan.mode == "market"
+    row = SEASON_BY_COMMODITY.get(crop)
+
+    wanted: list[str] = []
+    if not (asked_market and intent == "sell_advice"):
+        wanted.append("sell")
+    if not (asked_market and intent == "price_query"):
+        wanted.append("price")
+    if topic != "msp" and knowledge.msp_card(crop) is not None:
+        wanted.append("msp")
+    if topic != "season" and row is not None and (row.high or row.peak):
+        wanted.append("season")
+    if not (asked_market and intent == "trend_analysis"):
+        wanted.append("trend")
+    if topic != "storage" and knowledge.guides_for("storage", crop):
+        wanted.append("storage")
+    if not (asked_market and intent == "buyer_search"):
+        wanted.append("buyers")
+
+    out: list[FollowUp] = []
+    for kind in wanted[:4]:
+        label, _, query = template(language, f"fu_{kind}").partition("|")
+        out.append(FollowUp(kind=kind, label=label, query=query))
+    return out
+
+
+def clarification(context: AgentContext, language: str) -> Clarification | None:
+    """The crops to offer when the question named none."""
+    mode = context.plan.mode
+    if mode == "overview":
+        commodities = [record.commodity for record in overview_rows(context)]
+    elif mode == "clarify" and context.plan.need == "place":
+        return Clarification(need="place")
+    elif mode == "clarify":
+        own = [c for c in (context.profile.crops if context.profile else ()) if c in BY_COMMODITY]
+        commodities = list(dict.fromkeys([*own, *COMMON_CROPS]))[:6]
+    else:
+        return None
+    if not commodities:
+        return None
+    return Clarification(
+        need="crop",
+        options=[
+            CropOption(commodity=commodity, label=crop_label(language, commodity))
+            for commodity in commodities
+        ],
+    )
 
 
 # --------------------------------------------------------------------------- #
 # LLM-backed generation
 # --------------------------------------------------------------------------- #
+def _prompt_cards(context: AgentContext) -> list[str]:
+    """Ids of the knowledge cards the model is shown, the answering one first."""
+    cards: list[str] = []
+    if context.plan.lead:
+        cards.append(context.plan.lead)
+    season = knowledge.season_card(context.nlp.crop)
+    if season is not None and season.id not in cards:
+        cards.append(season.id)
+    for hit in context.hits:
+        card_id = hit["metadata"].get("id")
+        if card_id and card_id not in cards and hit["metadata"].get("type") == "market_note":
+            cards.append(card_id)
+    return cards[:4]
+
+
 def _build_context_block(context: AgentContext) -> str:
     lines: list[str] = []
+    crop = context.nlp.crop
+
+    cards = _prompt_cards(context)
+    if cards:
+        lines.append(
+            "KNOWLEDGE BASE (the only valid source of support prices, seasons and "
+            "market rules; the first passage is the one that answers the question):"
+        )
+        for card_id in cards:
+            card = knowledge.get(card_id)
+            if card_id == context.plan.lead and context.plan.no_msp:
+                text = knowledge.no_msp_sentence(crop, "en")
+            else:
+                text = knowledge.render(card_id, "en", asked=crop)
+            lines.append(f"  - {text} [source: {card.source}]")
 
     if context.prices:
         lines.append("LIVE GOVERNMENT MANDI PRICES (the only valid source of price values):")
@@ -152,7 +468,7 @@ def _build_context_block(context: AgentContext) -> str:
                 f"min Rs {record.min_price:.0f}, max Rs {record.max_price:.0f} per quintal "
                 f"[source: {record.source}]"
             )
-    else:
+    elif context.plan.depth != "none":
         lines.append("LIVE GOVERNMENT MANDI PRICES: none available for this query.")
 
     if context.trend:
@@ -191,9 +507,12 @@ def _build_context_block(context: AgentContext) -> str:
                 f"({buyer.trading_hours})"
             )
 
-    if context.retrieved_context:
-        lines.append("HISTORICAL CONTEXT:")
-        lines += [f"  - {c}" for c in context.retrieved_context[:5]]
+    history = [
+        hit for hit in context.hits if hit["metadata"].get("type") == "price_record"
+    ]
+    if history:
+        lines.append("PRICE HISTORY:")
+        lines += [f"  - {hit['text']}" for hit in history[:3]]
 
     if context.search_snippets:
         lines.append("CURRENT MARKET REPORTING:")
@@ -221,6 +540,7 @@ def _llm_answers(context: AgentContext, languages: list[str]) -> dict[str, str] 
 
 FARMER'S QUESTION: {context.query}
 DETECTED INTENT: {context.nlp.intent}
+QUESTION TOPIC: {context.topic.name or "market price"}
 LOCATION: {context.location_label}
 
 CONTEXT:
@@ -234,7 +554,8 @@ order, separated by a line containing exactly {_SEPARATOR}:
 
 {instructions}
 
-Each answer should be three to five short sentences. Do not label them.
+Each answer should be three to five short sentences. Answer what was asked
+first; add a price or advice only if it bears on the question. Do not label them.
 """
 
     try:  # pragma: no cover - requires credentials
@@ -275,7 +596,12 @@ class AnswerGenerationAgent:
         languages = self._target_languages(context)
         primary = languages[0]
 
-        generated = _llm_answers(context, languages)
+        generated = None
+        # A request for the crop, or a statement of what the service does, is
+        # fixed text: there is nothing for a language model to add to it.
+        if context.plan.mode in ("market", "knowledge"):
+            context.used_cards = _prompt_cards(context)
+            generated = _llm_answers(context, languages)
         if generated is not None:
             fact_checker.run(context, generated_text="\n".join(generated.values()))
             status = fact_checker.overall_status(context.claims)
@@ -291,19 +617,36 @@ class AnswerGenerationAgent:
                     self.name,
                     f"Produced answers in {', '.join(languages)} from the language model.",
                 )
+                return (
+                    {
+                        code: fact_checker.strip_unverified(text, context.claims)
+                        for code, text in generated.items()
+                    },
+                    primary,
+                    status,
+                )  # type: ignore[return-value]
 
-        if generated is None:
-            generated = {code: render_answer(context, code) for code in languages}
-            fact_checker.run(context, generated_text=generated[primary])
-            status = fact_checker.overall_status(context.claims)
-            context.observe(
-                self.name,
-                f"Produced answers in {', '.join(languages)} from the grounded "
-                f"response templates.",
-            )
+        context.used_cards = []
+        rendered = {code: render_parts(context, code) for code in languages}
+        fact_checker.run(
+            context, generated_text=" ".join(text for _, text in rendered[primary])
+        )
+        status = fact_checker.overall_status(context.claims)
+        context.observe(
+            self.name,
+            f"Produced answers in {', '.join(languages)} from the grounded "
+            f"response templates.",
+        )
 
+        # A sentence carrying a figure no source supports never reaches the
+        # farmer, in any language.
         cleaned = {
-            code: fact_checker.strip_unverified(text, context.claims)
-            for code, text in generated.items()
+            code: [
+                (kind, text) for kind, text in parts
+                if not fact_checker.has_unverified(text, context.claims)
+            ]
+            for code, parts in rendered.items()
         }
-        return cleaned, primary, status  # type: ignore[return-value]
+        context.answer_parts = cleaned[primary]
+        answers = {code: " ".join(text for _, text in parts) for code, parts in cleaned.items()}
+        return answers, primary, status  # type: ignore[return-value]

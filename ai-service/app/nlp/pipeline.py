@@ -1,7 +1,7 @@
 """The four-stage NLP pipeline that fronts every farmer query (§4.1).
 
     language detection -> intent classification -> entity extraction
-                       -> location normalisation
+                       -> location normalisation -> topic detection
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ from .entities import extract_all_crops, extract_crop, extract_quantity
 from .intents import classify_intent, is_ambiguous
 from .language import detect_language
 from .location import resolve
+from .topics import detect_topic
 
 
 def run(
@@ -31,6 +32,7 @@ def run(
         language=language,  # type: ignore[arg-type]
         intent=intent,
         intent_confidence=confidence,
+        topic=detect_topic(query, crop).name,
         crop=crop,
         crop_hindi=crop_hindi,
         quantity_value=quantity,

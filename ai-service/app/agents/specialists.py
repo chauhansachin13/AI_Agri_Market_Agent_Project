@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from ..nlp import pipeline as nlp_pipeline
 from ..nlp.intents import classify_intent, is_ambiguous
 from ..nlp.language import response_language
+from ..nlp.topics import Topic
 from ..personalize.profile import FarmerProfile, Personalisation, personalise
 from ..personalize.transport import (
     NetRealisation,
@@ -29,6 +30,7 @@ from ..personalize.transport import (
     transport_cost,
 )
 from ..nlp.lexicon import CROP_HINDI_LABEL
+from ..rag import knowledge
 from ..schemas import (
     BuyerRecord,
     FactCheckClaim,
@@ -49,6 +51,7 @@ from ..tools import (
     weather_tool,
 )
 from ..tools.base import ToolResult
+from .plan import AnswerPlan
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +81,15 @@ class AgentContext:
     claims: list[FactCheckClaim] = field(default_factory=list)
     degraded: bool = False
     price_source: str = "sample"
+    # Retrieval-augmented answering: what the question is about, what was
+    # retrieved for it, how it will be answered, and which cards the answer
+    # ended up quoting (the fact-checker and the source list both need that).
+    topic: Topic = field(default_factory=lambda: Topic(None))
+    hits: list[dict] = field(default_factory=list)
+    plan: AnswerPlan = field(default_factory=AnswerPlan)
+    used_cards: list[str] = field(default_factory=list)
+    answer_parts: list[tuple[str, str]] = field(default_factory=list)
+    carried: list[str] = field(default_factory=list)
 
     def observe(self, agent: str, text: str) -> None:
         """Append one auditable step to the reasoning trail shown in the XAI panel."""
@@ -293,18 +305,23 @@ class TavilySearchAgent:
 # 6. Vector retrieval feeding the Reasoning Agent
 # --------------------------------------------------------------------------- #
 class ContextRetrievalAgent:
-    """Retrieve historical precedent from the FAISS index."""
+    """Retrieve price history and knowledge cards from the index."""
 
     name = "Historical Context"
 
     def run(self, context: AgentContext) -> AgentContext:
         result: ToolResult = vector_tool.TOOL(
             query=context.query, crop=context.nlp.crop, location=context.location_label,
-            intent=context.nlp.intent,
+            intent=context.nlp.intent, topic=context.topic.name,
         )
         if result.ok:
             context.retrieved_context = result.data["citations"]
-        context.observe(self.name, result.as_observation())
+            context.hits = result.data["hits"]
+            context.observe(self.name, result.as_observation())
+        else:
+            # Finding nothing relevant is an answer in itself, not a failure:
+            # it is what stops an unrelated passage being quoted.
+            context.observe(self.name, "Nothing in the index is relevant to this question.")
         return context
 
 
@@ -399,7 +416,11 @@ class ReasoningAgent:
     def run(self, context: AgentContext) -> AgentContext:
         parts: list[str] = []
 
-        if context.prices:
+        if context.plan.mode in ("clarify", "help"):
+            context.observe(self.name, "No evidence was gathered: the question needs a crop.")
+            return context
+
+        if context.prices and context.plan.mode != "overview":
             best = context.prices[0]
             worst = context.prices[-1]
             modal_values = [r.modal_price for r in context.prices]
@@ -418,7 +439,7 @@ class ReasoningAgent:
                     f"to be worth the journey to {best.market} for a full load, after "
                     f"allowing for transport."
                 )
-        else:
+        elif context.plan.depth != "none" and context.plan.mode != "overview":
             parts.append(
                 f"No mandi price records were available for {context.crop_label} near "
                 f"{context.location_label} for the requested arrival day."
@@ -449,12 +470,15 @@ class ReasoningAgent:
         if context.weather is not None and context.weather.supply_risk != "normal":
             parts.append(context.weather.summary)
 
-        if context.retrieved_context:
-            parts.append(
-                f"Historical context retrieved from {len(context.retrieved_context)} "
-                f"indexed records was used to judge whether the current level is "
-                f"unusual for this season."
-            )
+        # What the knowledge base says, in its own words: the card that
+        # answers the question, and the season the crop is in.
+        if context.plan.lead:
+            parts.insert(0, knowledge.render(context.plan.lead, "en", asked=context.nlp.crop))
+        seasonal = knowledge.season_sentences(
+            context.nlp.crop, "en", parts=("peak", "high", "now")
+        )
+        if seasonal and context.plan.lead != f"season:{context.nlp.crop}":
+            parts.append("Seasonal pattern: " + " ".join(seasonal))
 
         if context.search_snippets:
             parts.append(
@@ -663,7 +687,27 @@ class SellDecisionAgent:
 # --------------------------------------------------------------------------- #
 # 10. Fact-Check Agent
 # --------------------------------------------------------------------------- #
-_PRICE_IN_TEXT = re.compile(r"(?:Rs\.?|₹|रु\.?)\s*([\d,]+(?:\.\d+)?)", re.IGNORECASE)
+# An amount of money, wherever the currency word sits. English writes it before
+# the number ("Rs 2585"); Hindi, Marathi, Bengali and Tamil write it after
+# ("2585 रुपये"). Matching only the first form left every figure in a
+# non-English answer unchecked.
+_NUMBER = r"\d[\d,]*(?:\.\d+)?"
+_PRICE_IN_TEXT = re.compile(
+    rf"(?:Rs\.?|₹|INR|रु\.?)\s*({_NUMBER})"
+    rf"|({_NUMBER})\s*(?:रुपये|रुपए|रुपया|रुपिया|टाका|টাকা|ரூபாய்|rupees?)",
+    re.IGNORECASE,
+)
+
+
+def amounts_in(text: str) -> list[float]:
+    """Every rupee amount stated in a piece of text, in any supported language."""
+    values: list[float] = []
+    for before, after in _PRICE_IN_TEXT.findall(text or ""):
+        try:
+            values.append(float((before or after).replace(",", "").rstrip(".")))
+        except ValueError:
+            continue
+    return values
 
 
 class FactCheckAgent:
@@ -746,6 +790,42 @@ class FactCheckAgent:
                 )
         return None
 
+    def _from_knowledge(self, value: float, context: "AgentContext") -> FactCheckClaim | None:
+        """Match a figure against a knowledge card the answer quoted.
+
+        A support price is announced by the government, so it is verified; a
+        figure from this service's own estimate (transport cost) is traceable
+        but not official, so it is only partially verified.
+        """
+        for card_id in context.used_cards:
+            if not any(self._close(value, figure) for figure in knowledge.figures(card_id)):
+                continue
+            card = knowledge.get(card_id)
+            official = card.authority == "official"
+            label = "Support price" if card.kind == "msp" else "Reference figure"
+            return FactCheckClaim(
+                claim=f"{label} of Rs {value:.0f} per quintal",
+                status="verified" if official else "partially_verified",
+                evidence=[card.source],
+            )
+        return None
+
+    def _derived_from_msp(self, value: float, context: "AgentContext") -> str | None:
+        """Recognise the gap between a fetched mandi rate and the support price."""
+        if not any(card_id.startswith("msp:") for card_id in context.used_cards):
+            return None
+        support = knowledge.msp_value(context.nlp.crop)
+        if support is None:
+            return None
+        for record in context.prices:
+            gap = abs(round(record.modal_price) - support)
+            if abs(value - gap) <= 1.0:
+                return (
+                    f"Difference between the mandi rate at {record.market} "
+                    f"(Rs {record.modal_price:.0f}) and the support price (Rs {support:.0f})"
+                )
+        return None
+
     def _derived_from_records(self, value: float, prices: list[PriceRecord]) -> str | None:
         """Recognise a figure computed from fetched records rather than quoted.
 
@@ -785,11 +865,12 @@ class FactCheckAgent:
         text = generated_text or context.narrative
 
         # --- price claims ---------------------------------------------------
-        for raw in _PRICE_IN_TEXT.findall(text):
-            try:
-                value = float(raw.replace(",", ""))
-            except ValueError:
+        for value in amounts_in(text):
+            from_card = self._from_knowledge(value, context)
+            if from_card is not None:
+                claims.append(from_card)
                 continue
+
             match = self._price_is_grounded(value, context.prices)
             if match is not None:
                 claims.append(
@@ -833,9 +914,11 @@ class FactCheckAgent:
                 )
                 continue
 
-            derivation = self._derived_from_records(
-                value, context.prices
-            ) or self._derived_from_net(value, context)
+            derivation = (
+                self._derived_from_msp(value, context)
+                or self._derived_from_records(value, context.prices)
+                or self._derived_from_net(value, context)
+            )
             if derivation is not None:
                 claims.append(
                     FactCheckClaim(
@@ -852,6 +935,21 @@ class FactCheckAgent:
                         evidence=[],
                     )
                 )
+
+        # --- knowledge claims -----------------------------------------------
+        # Each card the answer quoted is a claim in its own right, traceable to
+        # the body that published it or the practice it summarises.
+        for card_id in context.used_cards:
+            card = knowledge.get(card_id)
+            if card is None:
+                continue
+            claims.append(
+                FactCheckClaim(
+                    claim=knowledge.title(card_id, "en"),
+                    status="verified" if card.authority == "official" else "partially_verified",
+                    evidence=[card.source],
+                )
+            )
 
         # --- trend claim ----------------------------------------------------
         if context.trend is not None:
@@ -912,33 +1010,35 @@ class FactCheckAgent:
         return "partially_verified"
 
     @staticmethod
-    def strip_unverified(text: str, claims: list[FactCheckClaim]) -> str:
+    def _unsupported_values(claims: list[FactCheckClaim]) -> set[float]:
+        values: set[float] = set()
+        for claim in claims:
+            if claim.status != "insufficient_evidence" or not claim.claim.startswith("Price of Rs"):
+                continue
+            match = re.search(r"Rs\s*([\d.]+)", claim.claim)
+            if match:
+                values.add(float(match.group(1).rstrip(".")))
+        return values
+
+    @classmethod
+    def has_unverified(cls, text: str, claims: list[FactCheckClaim]) -> bool:
+        """True when the text states a figure the fact-checker could not trace."""
+        return bool(cls._unsupported_values(claims).intersection(amounts_in(text)))
+
+    @classmethod
+    def strip_unverified(cls, text: str, claims: list[FactCheckClaim]) -> str:
         """Remove sentences carrying prices that no source supports.
 
         This is the enforcement half of the hallucination-prevention design:
         the fact-checker does not merely label a bad number, it stops it from
         reaching the farmer.
         """
-        unsupported = [
-            c for c in claims
-            if c.status == "insufficient_evidence" and c.claim.startswith("Price of Rs")
-        ]
-        if not unsupported:
+        bad_values = cls._unsupported_values(claims)
+        if not bad_values:
             return text
 
-        bad_values = set()
-        for claim in unsupported:
-            match = re.search(r"Rs\s*([\d.]+)", claim.claim)
-            if match:
-                bad_values.add(match.group(1).rstrip("."))
-
         sentences = re.split(r"(?<=[.!?।])\s+", text)
-        kept = [
-            s for s in sentences
-            if not any(
-                value in s.replace(",", "") for value in bad_values
-            ) or not _PRICE_IN_TEXT.search(s)
-        ]
+        kept = [s for s in sentences if not bad_values.intersection(amounts_in(s))]
         return " ".join(kept).strip() or text
 
 
@@ -951,6 +1051,7 @@ def hindi_crop_label(crop: str | None) -> str:
 
 __all__ = [
     "AgentContext",
+    "amounts_in",
     "IntentDetectionAgent",
     "LocationResolutionAgent",
     "MandiIntelligenceAgent",
