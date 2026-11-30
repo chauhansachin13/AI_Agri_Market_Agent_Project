@@ -23,6 +23,22 @@ AI_PORT="${AI_PORT:-8000}"
 API_PORT="${PORT:-4000}"
 WEB_PORT="${WEB_PORT:-5173}"
 RUN_DIR="$ROOT/.run"
+
+# Offline unless told otherwise. OFFLINE_MODE in the shell wins; then the one
+# in ai-service/.env; and a .env holding a data.gov.in key means live data.
+offline_default() {
+  local file="$ROOT/ai-service/.env" value
+  if [[ -f "$file" ]]; then
+    value="$(grep -E '^OFFLINE_MODE=' "$file" | tail -n 1 | cut -d= -f2- | tr -d "\"' \r")"
+    if [[ -n "$value" ]]; then echo "$value"; return; fi
+    if grep -qE '^(AGMARKNET_API_KEY|DATA_GOV_API_KEY)=[^[:space:]]+' "$file"; then
+      echo 0
+      return
+    fi
+  fi
+  echo 1
+}
+OFFLINE_MODE="${OFFLINE_MODE:-$(offline_default)}"
 VENV="$ROOT/ai-service/.venv"
 
 mkdir -p "$RUN_DIR"
@@ -160,7 +176,7 @@ start_ai_service() {
   step "Starting the AI service on port $AI_PORT"
   (
     cd ai-service
-    OFFLINE_MODE="${OFFLINE_MODE:-1}" \
+    OFFLINE_MODE="$OFFLINE_MODE" \
       "$VENV/bin/python" -m uvicorn app.main:app \
       --host 0.0.0.0 --port "$AI_PORT" --log-level warning \
       > "$RUN_DIR/ai-service.log" 2>&1 &
@@ -213,7 +229,7 @@ banner() {
   printf '    %sAI docs http://127.0.0.1:%s/docs%s\n' "$DIM" "$AI_PORT" "$OFF"
   printf '    %sLogs    %s/%s\n' "$DIM" "$RUN_DIR" "$OFF"
   echo
-  if [[ "${OFFLINE_MODE:-1}" == "1" ]]; then
+  if [[ "$OFFLINE_MODE" == "1" ]]; then
     printf '    %sRunning offline against the bundled dataset. Every answer is%s\n' "$DIM" "$OFF"
     printf '    %sflagged as such. Add API keys to ai-service/.env for live data.%s\n' "$DIM" "$OFF"
     echo

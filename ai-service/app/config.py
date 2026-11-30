@@ -16,6 +16,15 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 
+# Keys belong in ai-service/.env, as the README says; nothing read that file
+# before. Variables already set in the environment win over it.
+try:
+    from dotenv import load_dotenv
+
+    load_dotenv(BASE_DIR / ".env", override=False)
+except ImportError:  # pragma: no cover - python-dotenv is in requirements
+    pass
+
 
 def _env_flag(name: str, default: bool = False) -> bool:
     raw = os.getenv(name)
