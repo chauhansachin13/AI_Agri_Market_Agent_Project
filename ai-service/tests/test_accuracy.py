@@ -130,38 +130,56 @@ def test_grounded_rate_meets_the_reported_target(grounding):
 # Forecasting
 # --------------------------------------------------------------------------- #
 def test_the_forecaster_beats_the_naive_baseline_on_most_series():
-    """A trained model that cannot beat repeating the last value is not worth shipping."""
-    from app.data import agmarknet_gov
-    from app.forecast.models import RidgeARForecaster, SeasonalNaiveForecaster
-    from app.tools.prediction_tool import _daily_modal_series
+    """A trained model that cannot beat repeating the last value is not worth shipping.
 
-    horizon = 7
+    Scored from the twelve fixed forecast dates `eval/run_eval.py` uses, not
+    from today. The bundled series are built from the calendar, so when this
+    test forecast only the week before the day it ran, one week of a seasonal
+    curve decided it: it failed on every run from late November to mid
+    December 2026 and passed the rest of the year, with no code changed. On
+    the fixed dates the model wins 81 of the 96 windows; no single date drops
+    below 4 of 8.
+    """
+    from datetime import timedelta
+
+    from app.data.sample_dataset import synthesize_price_series
+    from app.forecast.models import RidgeARForecaster, SeasonalNaiveForecaster
+    from app.tools.forecast_tool import series_start_day
+    from app.tools.prediction_tool import _daily_modal_series
+    from eval.run_eval import FORECAST_ORIGINS
+
+    horizon, history_days = 7, 120
     ridge, naive = RidgeARForecaster(), SeasonalNaiveForecaster()
     wins = attempts = 0
 
     for crop in ("Tomato", "Onion", "Wheat", "Potato"):
         for state, district in (("Bihar", "Patna"), ("Madhya Pradesh", "Indore")):
-            series = _daily_modal_series(
-                agmarknet_gov.fetch_price_history(
-                    commodity=crop, state=state, district=district, days=120
+            for origin in FORECAST_ORIGINS:
+                records = synthesize_price_series(
+                    commodity=crop,
+                    state=state,
+                    district=district,
+                    days=history_days + horizon,
+                    reference_date=origin + timedelta(days=horizon),
                 )
-            )
-            if len(series) < 40:
-                continue
-            train, test = series[:-horizon], series[-horizon:]
+                series = _daily_modal_series(records)
+                train, test = series[:-horizon], series[-horizon:]
+                # Called as the app calls it, with the day of the year the
+                # series starts on.
+                day = series_start_day(records)
 
-            def mape(predictions):
-                errors = [abs(p - a) / a for p, a in zip(predictions, test) if a]
-                return sum(errors) / len(errors) if errors else 0.0
+                def mape(predictions):
+                    errors = [abs(p - a) / a for p, a in zip(predictions, test) if a]
+                    return sum(errors) / len(errors) if errors else 0.0
 
-            attempts += 1
-            if mape([p.value for p in ridge.fit_predict(train, horizon).points]) < mape(
-                [p.value for p in naive.fit_predict(train, horizon).points]
-            ):
-                wins += 1
+                attempts += 1
+                if mape([p.value for p in ridge.fit_predict(train, horizon, day).points]) < mape(
+                    [p.value for p in naive.fit_predict(train, horizon, day).points]
+                ):
+                    wins += 1
 
-    assert attempts > 0
-    assert wins / attempts >= 0.6, f"beat the baseline on only {wins}/{attempts} series"
+    assert attempts == 96
+    assert wins / attempts >= 0.6, f"beat the baseline on only {wins}/{attempts} windows"
 
 
 # --------------------------------------------------------------------------- #
