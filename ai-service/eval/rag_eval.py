@@ -34,7 +34,7 @@ os.environ.setdefault("OFFLINE_MODE", "1")
 from eval.rag_cases import DEV_CASES, RagCase  # noqa: E402
 
 # The development set was used to build the system; the holdout was not.
-GATES = {"dev": 0.95, "holdout": 0.75}
+GATES = {"dev": 0.95, "holdout": 0.75, "holdout-v2": 0.75}
 
 _MODE_FOR = {
     "answer": "knowledge", "market": "market", "overview": "overview",
@@ -76,6 +76,9 @@ def case_set(name: str) -> list[RagCase]:
     if name == "holdout":
         from eval.rag_holdout import HOLDOUT_CASES
         return HOLDOUT_CASES
+    if name == "holdout-v2":
+        from eval.rag_holdout_v2 import HOLDOUT_V2_CASES
+        return HOLDOUT_V2_CASES
     raise ValueError(f"unknown case set {name!r}")
 
 
@@ -304,7 +307,7 @@ def evaluate_retrieval(cases: list[RagCase]) -> dict[str, float]:
 # --------------------------------------------------------------------------- #
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--set", default="dev", choices=("dev", "holdout"))
+    parser.add_argument("--set", default="dev", choices=("dev", "holdout", "holdout-v2"))
     parser.add_argument("--answers-only", action="store_true",
                         help="skip routing and retrieval (works on any version of the service)")
     parser.add_argument("-v", "--verbose", action="store_true", help="list every failure")

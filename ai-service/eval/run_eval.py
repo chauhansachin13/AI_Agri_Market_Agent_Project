@@ -53,8 +53,8 @@ def case_set(name: str) -> list[Case]:
     `dataset` was written alongside the parser; `challenge` was written blind
     and then used to fix what it exposed; `holdout-v1` was measured once
     untouched and then fixed against too; `holdout` (v2) was written after all
-    of that and is never used to make a fix, so it is the closest thing here
-    to traffic nobody anticipated.
+    of that, and `holdout-v3` before the December 2026 pass, which never
+    looked at it: it is the closest thing here to traffic nobody anticipated.
     """
     if name == "dataset":
         return ALL_CASES
@@ -67,6 +67,9 @@ def case_set(name: str) -> list[Case]:
     if name == "holdout":
         from eval.holdout import HOLDOUT_CASES
         return HOLDOUT_CASES
+    if name == "holdout-v3":
+        from eval.holdout_v3 import HOLDOUT_V3_CASES
+        return HOLDOUT_V3_CASES
     raise ValueError(f"unknown case set {name!r}")
 
 
@@ -468,7 +471,8 @@ def main() -> int:
     parser.add_argument("--grounding", action="store_true")
     parser.add_argument("--retrieval", action="store_true")
     parser.add_argument("-v", "--verbose", action="store_true", help="list every error")
-    parser.add_argument("--set", default="dataset", choices=("dataset", "challenge", "holdout-v1", "holdout"),
+    parser.add_argument("--set", default="dataset", choices=("dataset", "challenge", "holdout-v1", "holdout",
+                                                          "holdout-v3"),
                         help="which labelled queries the NLP evaluation runs on")
     args = parser.parse_args()
 
