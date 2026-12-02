@@ -126,8 +126,35 @@ def _use(context: AgentContext, card_id: str) -> None:
 # --------------------------------------------------------------------------- #
 # Template generation
 # --------------------------------------------------------------------------- #
-def _price_part(context: AgentContext, language: str) -> tuple[str, str]:
+# How a farmer can have named the district this answer is about.
+_NAMED_BY_FARMER = frozenset({"text", "pincode", "context"})
+
+
+def _headline(context: AgentContext):
+    """The record a market answer opens with.
+
+    Prices are ranked by what the farmer would take home, so the top record can
+    sit in a neighbouring district. That is the right comparison, but not the
+    right first sentence for a farmer who asked about a district by name:
+    "पुण्यात?" answered with an Ahilyanagar mandi leaves the question
+    unanswered. When the farmer named the district and it has a record, the
+    answer leads with the best one there and lists the neighbours after it.
+    """
     best = context.prices[0]
+    location = context.nlp.location
+    if (
+        location.district
+        and location.resolved_by in _NAMED_BY_FARMER
+        and best.district != location.district
+    ):
+        for record in context.prices:
+            if record.district == location.district:
+                return record
+    return best
+
+
+def _price_part(context: AgentContext, language: str) -> tuple[str, str]:
+    best = _headline(context)
     return (
         "price",
         template(language, "price").format(
@@ -176,10 +203,10 @@ def _market_parts(context: AgentContext, language: str) -> list[tuple[str, str]]
 
     if context.prices:
         parts.append(_price_part(context, language))
-        if len(context.prices) > 1:
-            listed = "; ".join(
-                f"{r.market} {_format_number(r.modal_price)}" for r in context.prices[1:4]
-            )
+        headline = _headline(context)
+        others = [r for r in context.prices if r is not headline][:3]
+        if others:
+            listed = "; ".join(f"{r.market} {_format_number(r.modal_price)}" for r in others)
             parts.append(("others", template(language, "others").format(listed=listed)))
     elif context.plan.depth != "none":
         parts.append(("none", template(language, "none").format(crop=crop, where=where)))

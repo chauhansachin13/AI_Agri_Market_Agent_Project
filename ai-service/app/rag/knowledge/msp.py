@@ -127,6 +127,9 @@ BASED_ON: dict[str, str] = {"Rice": "Paddy(Dhan)(Common)"}
 # copra's each year. They get the general explanation of MSP instead.
 UNSTATED: frozenset[str] = frozenset({
     "Paddy(Dhan)(Basmati)", "Kabuli Chana(Chickpeas-White)", "Coconut",
+    # Two of the 22 MSP crops whose figure this table does not carry yet: they
+    # must never be told "there is no MSP".
+    "Niger Seed (Ramtil)", "Safflower",
 })
 
 

@@ -214,6 +214,24 @@ def _maithili_genitives(tokens: list[str]) -> int:
     return hits
 
 
+def _marathi_place_cases(tokens: list[str]) -> int:
+    """Marathi fuses -ला ("to/at") onto a place name: अहमदनगरला, नाशिकला.
+
+    Hindi writes it apart (नासिक को), so a place the gazetteer knows with -ला
+    fused to it is Marathi. Counted only when the stem is that place exactly.
+    """
+    from ..nlp.vocab import place_matcher
+
+    hits = 0
+    for token in tokens:
+        if len(token) >= 5 and token.endswith("ला"):
+            stem = token[:-2]
+            if any(m.start == 0 and m.end == len(stem) and not m.fuzzy
+                   for m in place_matcher().find(stem, folded=True)):
+                hits += 1
+    return hits
+
+
 def _marker_scores(text: str, codes: tuple[str, ...]) -> dict[str, int]:
     """Count diagnostic markers per candidate language.
 
@@ -244,6 +262,8 @@ def _marker_scores(text: str, codes: tuple[str, ...]) -> dict[str, int]:
 
         if code == "mai":
             hits += 2 * _maithili_genitives(tokens)
+        if code == "mr":
+            hits += 2 * _marathi_place_cases(tokens)
 
         scores[code] = hits
     return scores
@@ -305,6 +325,12 @@ def detect_language(text: str) -> str:
         best_core = max(core, key=lambda code: core[code])
         if core[best_core] >= 1:
             return best_core
+        # A Hindi crop name alongside another Hindi-leaning word, with nothing
+        # English around them ("jalandhar aloo mandi rate", "mehsana mandi
+        # isabgol rate"), is a farmer typing Hindi in Latin letters. A crop
+        # name alone ("aloo price") still is not enough.
+        if best_romanised == "hi" and romanised["hi"] >= 1.5:
+            return "hi"
 
     try:  # pragma: no cover - optional dependency
         from langdetect import DetectorFactory, detect

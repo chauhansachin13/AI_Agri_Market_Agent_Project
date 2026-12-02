@@ -692,6 +692,284 @@ SEASONS: tuple[Season, ...] = (
         states=("Karnataka", "Kerala", "Assam"),
         drivers=("quality", "import"),
     ),
+    # ------------------------------------------ added in the December 2026 pass
+    # Windows are given only where the pattern holds across the main growing
+    # states; elsewhere the note carries what is known and the window is empty.
+    Season(
+        "Kulthi(Horse Gram)",
+        "Horse gram is a hardy pulse of dry land, grown mainly in Karnataka, Tamil Nadu, "
+        "Odisha and Andhra Pradesh and harvested from November to February. Much of it is "
+        "used as cattle feed, so feed demand moves its price.",
+        season=((11, 2),),
+        states=("Karnataka", "Tamil Nadu", "Odisha", "Andhra Pradesh"),
+        drivers=("feed",),
+    ),
+    Season(
+        "Cowpea (Lobia/Karamani)",
+        "Cowpea (lobia) is grown as a kharif and as a summer pulse, mainly in Rajasthan, "
+        "Karnataka, Maharashtra and Tamil Nadu, so grain arrives at more than one time of "
+        "year. Its price tends to follow the other pulses.",
+        states=("Rajasthan", "Karnataka", "Maharashtra", "Tamil Nadu"),
+        drivers=("crop_size",),
+    ),
+    Season(
+        "Linseed",
+        "Linseed (alsi) is a rabi oilseed harvested from March to May, mainly in Madhya "
+        "Pradesh, Uttar Pradesh, Chhattisgarh and Jharkhand. It has no MSP; the price "
+        "follows edible and industrial oil demand.",
+        season=((3, 5),),
+        states=("Madhya Pradesh", "Uttar Pradesh", "Chhattisgarh", "Jharkhand"),
+        drivers=("oil",),
+    ),
+    Season(
+        "Niger Seed (Ramtil)",
+        "Niger seed (ramtil) is a kharif oilseed of tribal and hill areas in Odisha, Madhya "
+        "Pradesh, Chhattisgarh and Jharkhand, harvested from November to January. It is "
+        "one of the 22 crops with a Minimum Support Price, and much of the crop is "
+        "exported as bird feed.",
+        season=((11, 1),),
+        states=("Odisha", "Madhya Pradesh", "Chhattisgarh", "Jharkhand"),
+        drivers=("msp", "export"),
+    ),
+    Season(
+        "Safflower",
+        "Safflower is a rabi oilseed of Maharashtra and Karnataka, harvested from February "
+        "to April. It is one of the 22 crops with a Minimum Support Price; the area under "
+        "it is small, so a few mandis such as Solapur and Latur set the price.",
+        season=((2, 4),),
+        states=("Maharashtra", "Karnataka"),
+        drivers=("msp", "oil"),
+    ),
+    Season(
+        "Guar Seed(Cluster Beans Seed)",
+        "Guar is a kharif crop of Rajasthan, Haryana and Gujarat, harvested from October "
+        "to December. The seed is processed into guar gum, much of it exported to the oil "
+        "and gas industry, so export orders swing the price widely.",
+        season=((10, 12),),
+        states=("Rajasthan", "Haryana", "Gujarat"),
+        drivers=("export", "industry"),
+    ),
+    Season(
+        "Corriander seed",
+        "Coriander seed (dhania) is a rabi spice harvested from February to April, mainly "
+        "in Rajasthan and Madhya Pradesh, with Ramganj Mandi in Kota district the leading "
+        "market, and in Gujarat. Prices are softest when the new crop arrives.",
+        season=((2, 4),),
+        states=("Rajasthan", "Madhya Pradesh", "Gujarat"),
+        drivers=("crop_size", "export"),
+    ),
+    Season(
+        "Soanf",
+        "Fennel (saunf) is a rabi spice of Gujarat and Rajasthan harvested from February "
+        "to April; Unjha in Mehsana district is the main market. Colour and grain size "
+        "decide the price of a lot.",
+        season=((2, 4),),
+        states=("Gujarat", "Rajasthan"),
+        drivers=("quality", "export"),
+    ),
+    Season(
+        "Ajwan",
+        "Ajwain is a rabi spice of Rajasthan, Gujarat and Madhya Pradesh harvested from "
+        "February to May; Neemuch, Jodhpur and Unjha are among its markets. A short crop "
+        "can move its price sharply.",
+        season=((2, 5),),
+        states=("Rajasthan", "Gujarat", "Madhya Pradesh"),
+        drivers=("crop_size", "quality"),
+    ),
+    Season(
+        "Methi Seeds",
+        "Fenugreek seed is a rabi spice of Rajasthan, Madhya Pradesh and Gujarat, "
+        "harvested from February to April.",
+        season=((2, 4),),
+        states=("Rajasthan", "Madhya Pradesh", "Gujarat"),
+        drivers=("crop_size",),
+    ),
+    Season(
+        "Ginger(Dry)",
+        "Dry ginger (sonth) is made by drying mature ginger, mostly in Kerala and the "
+        "north-east. Its price follows the fresh ginger crop and export demand, and good "
+        "colour and dryness fetch a premium.",
+        states=("Kerala", "Assam", "Meghalaya"),
+        drivers=("export", "quality"),
+    ),
+    Season(
+        "Tamarind Fruit",
+        "Tamarind is gathered from trees from January to April, mainly in Tamil Nadu, "
+        "Karnataka, Andhra Pradesh and Chhattisgarh, and keeps for months once de-seeded, "
+        "so stocks are sold through the year.",
+        season=((1, 4),),
+        states=("Tamil Nadu", "Karnataka", "Andhra Pradesh", "Chhattisgarh"),
+        drivers=("stocks", "quality"),
+    ),
+    Season(
+        "Cluster beans",
+        "Cluster beans (gwar phali) are a summer and rainy-season vegetable; supplies are "
+        "thin and prices higher in winter.",
+        drivers=("perishable", "weather"),
+    ),
+    Season(
+        "Beans",
+        "Beans arrive from the plains in winter and from hill areas in summer and the "
+        "monsoon, so the source changes through the year; like all green vegetables they "
+        "spoil fast and their price swings with the weather.",
+        drivers=("perishable", "weather"),
+    ),
+    Season(
+        "Ridgeguard(Tori)",
+        "Ridge gourd (tori) is a summer and rainy-season vegetable, arriving from about "
+        "April to September; winter supplies are thin and dearer.",
+        drivers=("perishable", "weather"),
+    ),
+    Season(
+        "Tinda",
+        "Tinda is a summer vegetable of north India, most plentiful from March to June.",
+        drivers=("perishable", "weather"),
+    ),
+    Season(
+        "Colacasia",
+        "Colocasia (arbi) is dug from the end of the monsoon into winter, and keeps for a "
+        "few weeks, so its price is steadier than that of leafy vegetables.",
+        drivers=("perishable",),
+    ),
+    Season(
+        "Elephant Yam (Suran)",
+        "Elephant foot yam (suran) is dug from about November to February and stores well, "
+        "and demand rises around Diwali and winter festivals.",
+        drivers=("festival", "stocks"),
+    ),
+    Season(
+        "Beetroot",
+        "Beetroot is mostly a winter crop in the plains and is grown through the year in "
+        "the cooler hill districts of Karnataka and Tamil Nadu.",
+        drivers=("perishable", "weather"),
+    ),
+    Season(
+        "Mint(Pudina)",
+        "Fresh mint is sold through the year; like other leafy crops it is scarce and dear "
+        "in the heat and during heavy rain.",
+        year_round=True,
+        drivers=("perishable", "weather"),
+    ),
+    Season(
+        "Mushrooms",
+        "Button mushroom is grown in controlled rooms all year, with more seasonal growers "
+        "in the cool months; it spoils within days, so lots must be sold fresh.",
+        year_round=True,
+        drivers=("perishable",),
+    ),
+    Season(
+        "Turnip",
+        "Turnip is a winter vegetable of north India, in the market from about November "
+        "to February.",
+        season=((11, 2),),
+        drivers=("perishable",),
+    ),
+    Season(
+        "Little gourd (Kundru)",
+        "Ivy gourd (kundru, tondli) bears through most of the year in the east and the "
+        "south, with heavier arrivals in the summer and monsoon months.",
+        drivers=("perishable", "weather"),
+    ),
+    Season(
+        "Chikoos(Sapota)",
+        "Sapota (chiku) bears through much of the year, with Gujarat, Maharashtra and "
+        "Karnataka the main sources; it ripens fast after picking, so it is sold quickly.",
+        year_round=True,
+        states=("Gujarat", "Maharashtra", "Karnataka"),
+        drivers=("perishable",),
+    ),
+    Season(
+        "Custard Apple (Sharifa)",
+        "Custard apple (sitaphal) is a post-monsoon fruit, in the market from about August "
+        "to November, mainly from Maharashtra, Andhra Pradesh and Madhya Pradesh. It "
+        "spoils within days of ripening.",
+        season=((8, 11),),
+        states=("Maharashtra", "Andhra Pradesh", "Madhya Pradesh"),
+        drivers=("perishable",),
+    ),
+    Season(
+        "Amla(Nelli Kai)",
+        "Amla is harvested from about November to February, with Uttar Pradesh, where "
+        "Pratapgarh is famous for it, the largest grower. Processors of candy, juice and "
+        "ayurvedic products are the main buyers.",
+        season=((11, 2),),
+        states=("Uttar Pradesh",),
+        drivers=("industry",),
+    ),
+    Season(
+        "Jack Fruit",
+        "Jackfruit is a summer fruit, in the market from about March to July, mostly from "
+        "Kerala, Karnataka, West Bengal and the north-east.",
+        season=((3, 7),),
+        states=("Kerala", "Karnataka", "West Bengal"),
+        drivers=("perishable",),
+    ),
+    Season(
+        "Karbuja(Musk Melon)",
+        "Muskmelon is a summer fruit, arriving from about March to June from river beds "
+        "and fields across north India; it is cheapest at the peak of the season.",
+        season=((3, 6),),
+        drivers=("perishable", "weather"),
+    ),
+    Season(
+        "Pear(Marasebu)",
+        "Pear is harvested from about July to September in Himachal Pradesh, Jammu and "
+        "Kashmir and Punjab.",
+        season=((7, 9),),
+        states=("Himachal Pradesh", "Jammu and Kashmir", "Punjab"),
+        drivers=("perishable",),
+    ),
+    Season(
+        "Walnut",
+        "Walnut is harvested in September and October in Jammu and Kashmir and Himachal "
+        "Pradesh; the kernel colour and whether it is sold in shell decide the price, and "
+        "imports compete with the local crop.",
+        season=((9, 10),),
+        states=("Jammu and Kashmir", "Himachal Pradesh"),
+        drivers=("quality", "import"),
+    ),
+    Season(
+        "Raisins",
+        "Raisins are made from Thompson Seedless grapes of Sangli, Nashik and Vijayapura "
+        "after the grape harvest, and are cold-stored and sold through the year; colour "
+        "and size set the price of each lot.",
+        states=("Maharashtra", "Karnataka"),
+        drivers=("quality", "stocks"),
+    ),
+    Season(
+        "Makhana",
+        "Makhana is harvested from ponds from about August to November, almost all of it "
+        "in Bihar's Mithila and Seemanchal districts such as Darbhanga, Madhubani and "
+        "Purnia. The popped seed is graded by size, and the bigger grades fetch far more.",
+        season=((8, 11),),
+        states=("Bihar",),
+        drivers=("quality",),
+    ),
+    Season(
+        "Cashewnuts",
+        "Raw cashew nut is harvested from about February to May in Kerala, Karnataka, "
+        "Goa, Maharashtra, Odisha and Andhra Pradesh. Its price follows processors' demand "
+        "and imported raw nut from Africa.",
+        season=((2, 5),),
+        states=("Maharashtra", "Odisha", "Andhra Pradesh", "Kerala", "Karnataka"),
+        drivers=("import", "industry"),
+    ),
+    Season(
+        "Jasmine",
+        "Jasmine flowers most heavily in the summer months, when prices are lowest; in "
+        "winter, flowering falls just as wedding and festival demand rises, and the price "
+        "can climb several times over. Madurai is the best-known market.",
+        peak=((4, 6),), high=(12, 1),
+        states=("Tamil Nadu", "Karnataka"),
+        drivers=("perishable", "festival"),
+    ),
+    Season(
+        "Marigold(loose)",
+        "Marigold is grown through the year; its price jumps for Dussehra, Diwali and the "
+        "wedding season and falls back soon after.",
+        year_round=True,
+        drivers=("perishable", "festival"),
+    ),
 )
 
 SEASON_BY_COMMODITY: dict[str, Season] = {row.commodity: row for row in SEASONS}

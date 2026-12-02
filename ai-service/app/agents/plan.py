@@ -71,8 +71,28 @@ _WHY_OR_WHEN = frozenset(normalise(word) for word in (
 ))
 
 
+# "Which mandi" asks for the mandis and their rates even when the question
+# also mentions the support price or the cost of getting there: "MSP se upar
+# kis mandi me gehu bik raha hai" wants the mandis paying above MSP, and
+# "transport kharcha nikal ke kaunsi mandi me pyaz bechna sahi rahega" the
+# mandis ranked by what is left after transport, not the transport card.
+_WHICH_MANDI = tuple(normalise(phrase) for phrase in (
+    "kis mandi", "kaun si mandi", "konsi mandi", "kaunsi mandi", "which mandi",
+    "which mandis", "किस मंडी", "कौन सी मंडी", "कौनसी मंडी", "कोणत्या मंडई",
+    "কোন মান্ডি", "কোন বাজারে", "எந்த மண்டி", "எந்த சந்தை",
+))
+
+
 def settle_topic(query: str, nlp: NLPResult, topic: Topic) -> Topic:
     """The detected topic, unless it is an aside in a plain price question."""
+    padded = f" {normalise(query)} "
+    if (
+        topic
+        and topic.name in ("msp", "transport")
+        and nlp.crop is not None
+        and any(f" {phrase} " in padded for phrase in _WHICH_MANDI)
+    ):
+        return Topic(None)
     if (
         topic
         and topic.name in _PRICE_ASIDES

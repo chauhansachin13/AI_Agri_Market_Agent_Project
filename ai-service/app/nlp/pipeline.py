@@ -26,7 +26,10 @@ def run(
     intent, confidence = classify_intent(query)
     crop, crop_hindi = extract_crop(query)
     quantity, unit = extract_quantity(query)
-    location = resolve(query, pincode=pincode, ip_address=ip_address, coordinates=coordinates)
+    location = resolve(
+        query, pincode=pincode, ip_address=ip_address, coordinates=coordinates,
+        language=language,
+    )
 
     return NLPResult(
         language=language,  # type: ignore[arg-type]

@@ -99,6 +99,41 @@ def place_hits(norm: str, raw: str | None = None) -> list[PlaceHit]:
     text = mask(norm, crop_phrases)
     matches = place_matcher().find(text, folded=True, raw=raw)
 
+    # A word that is exactly a crop's name is that crop, whatever place it
+    # resembles: "kathal" is jackfruit, not Kaithal; "karela" is bitter gourd,
+    # not Kerala; बासमती is not an inflected बांसी. Only a place written out
+    # exactly keeps such a word.
+    def _whole_word(start: int, end: int) -> bool:
+        return (start == 0 or text[start - 1] == " ") and (end == len(text) or text[end] == " ")
+
+    # Whole words only: நெல் (paddy) is also the start of நெல்லையில் ("in Nellai").
+    exact_crops = [
+        (m.start, m.end) for m in crop_matcher().find(text, folded=True)
+        if not m.fuzzy and _whole_word(m.start, m.end)
+        and text[m.start:m.end] == normalise(m.entry.surface)
+    ]
+    if exact_crops:
+        matches = [
+            m for m in matches
+            if not any(m.start < end and start < m.end for start, end in exact_crops)
+            or (not m.fuzzy and text[m.start:m.end] == normalise(m.entry.surface))
+        ]
+
+    # Within one inflected word, the reading that explains more of it wins:
+    # भिंडीला is भिंडी (okra) + ला, not भिंड (Bhind) + िला; हरदिक is the
+    # Maithili हरदि (turmeric) + क, not हरदा. A place that explains more —
+    # நெல்லையில் is நெல்லை (Nellai), not நெல் (paddy) — keeps the word.
+    crop_readings = [m for m in crop_matcher().find(text, folded=True) if not m.fuzzy]
+
+    def _crop_explains_more(place) -> bool:
+        return any(
+            c.start == place.start and c.end == place.end
+            and (c.fit(text), -len(c.entry.key)) < (place.fit(text), -len(place.entry.key))
+            for c in crop_readings
+        )
+
+    matches = [m for m in matches if not _crop_explains_more(m)]
+
     states_named = {
         m.value.state for m in matches
         if isinstance(m.value, PlaceRef) and m.value.district is None
@@ -139,12 +174,30 @@ def place_spans(norm: str, raw: str | None = None) -> list[tuple[int, int]]:
     return [(hit.start, hit.end) for hit in place_hits(norm, raw)]
 
 
-def _pick_district(hits: list[PlaceHit], states_named: set[str]) -> tuple[PlaceRef, bool] | None:
+# Where a name belongs to districts in two states, the language of the
+# question is the best tie-break left: a Marathi speaker's औरंगाबाद is
+# Chhatrapati Sambhajinagar, not the Bihar district that keeps the name.
+LANGUAGE_HOME_STATES: dict[str, tuple[str, ...]] = {
+    "mr": ("Maharashtra", "Goa"),
+    "bn": ("West Bengal", "Tripura", "Assam"),
+    "ta": ("Tamil Nadu", "Puducherry"),
+    "bho": ("Bihar", "Uttar Pradesh", "Jharkhand"),
+    "mai": ("Bihar", "Jharkhand"),
+}
+
+
+def _pick_district(
+    hits: list[PlaceHit], states_named: set[str], language: str | None = None,
+) -> tuple[PlaceRef, bool] | None:
     candidates = [(hit, ref) for hit in hits for ref in hit.districts]
     if not candidates:
         return None
     for hit, ref in candidates:
         if ref.state in states_named:
+            return ref, hit.fuzzy
+    home = LANGUAGE_HOME_STATES.get(language or "", ())
+    for hit, ref in candidates:
+        if len(hit.districts) > 1 and ref.state in home:
             return ref, hit.fuzzy
     hit = candidates[0][0]
     preferred = gazetteer.PREFERRED_STATE.get(hit.districts[0].district or "")
@@ -154,7 +207,7 @@ def _pick_district(hits: list[PlaceHit], states_named: set[str]) -> tuple[PlaceR
     return hit.districts[0], hit.fuzzy
 
 
-def from_text(text: str) -> LocationContext | None:
+def from_text(text: str, language: str | None = None) -> LocationContext | None:
     """Extract a state and/or district named directly in the query."""
     norm = normalise(text)
     hits = place_hits(norm, raw=text)
@@ -163,7 +216,7 @@ def from_text(text: str) -> LocationContext | None:
     states_named = set(named_states) | set(coded)
 
     # Districts before states: a district pins the location more tightly.
-    picked = _pick_district(hits, states_named)
+    picked = _pick_district(hits, states_named, language)
     if picked is not None:
         ref, fuzzy = picked
         return LocationContext(
@@ -285,9 +338,10 @@ def resolve(
     pincode: str | None = None,
     ip_address: str | None = None,
     coordinates: GeoPoint | None = None,
+    language: str | None = None,
 ) -> LocationContext:
     """Apply the full resolution hierarchy and return the best context found."""
-    explicit = from_text(text)
+    explicit = from_text(text, language)
     if explicit is not None and explicit.district:
         return explicit
 

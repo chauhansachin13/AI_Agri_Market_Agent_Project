@@ -124,6 +124,70 @@ INTENT_TRIGGERS: dict[str, dict[str, int]] = {
     },
 }
 
+# Phrase families added in the December 2026 pass, each a way farmers ask that
+# the vocabulary above had no word for, in every language at once rather than
+# one phrase at a time: asking when a price will *improve* or how it is
+# *moving* (trend), "what should I do" about a crop in hand (sell), and "where
+# do I sell it" or "who will take it" (buyer). A weight already set above wins.
+_ADDED_TRIGGERS: dict[str, dict[str, int]] = {
+    "trend_analysis": {
+        "moving": 3, "movement": 3, "trending": 3, "improve": 3, "improving": 3,
+        "recover": 3, "pick up": 3, "effect on": 3, "impact on": 3, "affect": 2,
+        "likely to": 2, "dropped": 3, "drops": 3, "dropping": 3, "rises": 3, "soar": 3,
+        "crash": 3, "crashed": 3, "slump": 3, "firm up": 3, "soften": 3,
+        "coming days": 3, "coming weeks": 3, "next few days": 3,
+        "sudhrega": 4, "sudhar": 3, "asar": 3, "badh jayega": 4, "ghat jayega": 4,
+        "kam hoga": 4, "badhne": 3, "girne": 3, "bhav kaisa": 3, "aage kya": 3,
+        "gir gaya": 3, "gir gaye": 3, "badh gaya": 3, "ghat gaya": 3, "gir kyu": 3,
+        "badh kyu": 3, "ghat kyu": 3, "accha bhav kab": 4, "achha bhav kab": 4,
+        "गिर गया": 3, "गिर गए": 3, "गिर गई": 3, "बढ़ गया": 3, "बढ़ गए": 3, "घट गया": 3,
+        "चढ़ गया": 3, "अच्छा भाव कब": 4, "चांगला भाव कधी": 4, "चांगला दर कधी": 4,
+        "when will i get a good price": 4,
+        "असर": 3, "प्रभाव": 3, "कब सुधरेगा": 4, "संभलेगा": 3, "उछाल": 3, "चढ़ेगा": 4,
+        "चढ़ा": 3, "उतरेगा": 4, "लुढ़क": 3, "आने वाले दिनों": 4, "आगे भाव": 3,
+        "भविष्य": 3, "अनुमान": 3, "बाजार ऊपर": 3, "बाजार नीचे": 3,
+        "सुधारेल": 4, "परिणाम": 3, "उतरले": 3, "उतरतील": 4, "घसरतील": 4, "येत्या": 3,
+        "पुढच्या आठवड्यात": 4, "अंदाज": 3, "भाव कमी": 3,
+        "কেমন যাচ্ছে": 3, "প্রভাব": 3, "উঠবে": 4, "নামবে": 4, "পড়বে": 3, "পড়েছে": 3,
+        "পড়ল": 3, "সামনের সপ্তাহে": 4, "আগামী": 3, "দাম কেমন": 3,
+        "கூடுமா": 4, "கூடும்": 3, "ஏறுகிறது": 3, "ஏறும்": 3, "இறங்குகிறது": 3,
+        "குறைகிறது": 3, "குறையும்": 3, "அடுத்த வாரம்": 4, "தாக்கம்": 3, "நிலவரம்": 3,
+    },
+    "sell_advice": {
+        "what should i do": 3, "what to do": 2, "hold my": 3, "keep or sell": 4,
+        "sell it now": 4, "should i keep": 4, "should i hold on": 4, "worth selling": 3,
+        "kya karu": 3, "kya karun": 3, "rakhu": 3, "rok ke rakhu": 4, "bechna chahiye": 4,
+        "क्या करूं": 3, "क्या करें": 2, "रखूं या": 4, "रोकूं": 4, "रोक लूं": 4,
+        "बेचना चाहिए": 4, "बेचें या": 4, "होल्ड": 3,
+        "रोक लीं": 4, "बेचे के चाहीं": 4, "का करीं": 3, "रोकब": 4, "की करी": 3,
+        "विकावं": 4, "थांबावं": 4, "ठेवावं": 4, "काय करू": 3, "विकणे योग्य": 4,
+        "विकायला हवं": 4, "योग्य वेळ": 3,
+        "কি করব": 3, "বিক্রি করা ঠিক": 4, "ধরে রাখব": 4, "বেচা উচিত": 4,
+        "বিক্রি করা উচিত": 4,
+        "விற்பதா": 4, "வைத்திருப்பதா": 4, "வைத்திருக்கலாமா": 4, "என்ன செய்வது": 3,
+        "விற்கவா": 4, "காத்திருக்கவா": 4, "காத்திருக்கலாமா": 4,
+    },
+    "buyer_search": {
+        "who will purchase": 4, "who purchases": 4, "buyers for": 4, "dealer": 3,
+        "dealers": 3, "wholesaler": 3, "wholesalers": 3, "exporter": 3, "exporters": 3,
+        "where do i sell": 4, "who will take": 4, "commission agents": 3,
+        "kharidar": 3, "kharidne wale": 4, "aadhti": 3, "kisko bechu": 4, "kise bechu": 4,
+        "kahan bechna": 4, "kaha bechna": 4,
+        "किसे बेचूं": 4, "किसको बेचूं": 4, "कहां बेचना": 4, "खरीदने वाले": 4,
+        "खरीदने वाला": 4, "लेने वाले": 3, "थोक व्यापारी": 4, "निर्यातक": 3, "डीलर": 3,
+        "कहां बेचीं": 4, "केहू खरीदी": 4, "के लेई": 4, "के किनत": 4, "के लेत": 3,
+        "कोणाला विकू": 4, "कुठे विकायचा": 4, "घेणारे": 4, "आडते": 3, "आडत्या": 3,
+        "পাইকার": 3, "কেনার লোক": 4, "কে নেবে": 4, "কাকে বেচব": 4, "কোথায় বেচব": 4,
+        "আড়তদার": 3,
+        "அணுகுவது": 3, "யாரை அணுக": 3, "கொள்முதல்": 3, "எங்கே விற்க": 4,
+        "எங்கு விற்பது": 4, "யாருக்கு விற்பது": 4,
+    },
+}
+for _intent, _phrases in _ADDED_TRIGGERS.items():
+    for _phrase, _weight in _phrases.items():
+        INTENT_TRIGGERS[_intent].setdefault(_phrase, _weight)
+del _intent, _phrases, _phrase, _weight
+
 DEFAULT_INTENT = "price_query"
 
 # Words that cancel a sell trigger next to them: "मुझे टमाटर नहीं बेचना, बस भाव

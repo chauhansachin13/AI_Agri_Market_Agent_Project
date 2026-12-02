@@ -927,3 +927,222 @@ PINCODE_STATE_OVERRIDES: dict[str, str] = {
 PREFERRED_STATE: dict[str, str] = {
     "Bilaspur": "Chhattisgarh", "Hamirpur": "Uttar Pradesh", "Aurangabad": "Bihar",
 }
+
+
+# --------------------------------------------------------------------------- #
+# Market towns and spellings added in the December 2026 pass
+# --------------------------------------------------------------------------- #
+# Farmers name the mandi town, not the district, and write it in their own
+# script. Many towns above were listed in Latin letters only, so "तरावड़ी" was
+# missed where "Taraori" was found. These are merged into the district rows at
+# import, so every lookup built from DISTRICTS sees them.
+EXTRA_FORMS: dict[tuple[str, str], tuple[str, ...]] = {
+    # Bihar
+    ("Bihar", "Patna"): ("दानापुर", "पटना सिटी", "Musallahpur", "मुसल्लहपुर", "Mokama",
+                         "मोकामा", "Masaurhi", "मसौढ़ी"),
+    ("Bihar", "Samastipur"): ("Dalsinghsarai", "दलसिंहसराय", "Rosera", "रोसड़ा"),
+    ("Bihar", "Purnia"): ("Gulabbagh", "गुलाबबाग"),
+    ("Bihar", "Bhagalpur"): ("Naugachhia", "Kahalgaon", "कहलगांव", "Sultanganj", "सुल्तानगंज"),
+    ("Bihar", "Nalanda"): ("Hilsa", "हिलसा", "Rajgir", "राजगीर"),
+    ("Bihar", "Gaya"): ("Tekari", "टेकारी", "Sherghati", "शेरघाटी"),
+    ("Bihar", "Rohtas"): ("Bikramganj", "बिक्रमगंज"),
+    ("Bihar", "Kaimur"): ("Mohania", "मोहनिया"),
+    ("Bihar", "Sitamarhi"): ("Bairgania", "बैरगनिया"),
+    ("Bihar", "East Champaran"): ("Raxaul", "रक्सौल"),
+    ("Bihar", "West Champaran"): ("Narkatiaganj", "नरकटियागंज", "Bagaha", "बगहा"),
+    ("Bihar", "Munger"): ("Jamalpur", "जमालपुर"),
+    ("Bihar", "Begusarai"): ("Barauni", "बरौनी"),
+    # Uttar Pradesh
+    ("Uttar Pradesh", "Bulandshahr"): ("Khurja", "खुर्जा"),
+    ("Uttar Pradesh", "Shamli"): ("Kairana", "कैराना"),
+    ("Uttar Pradesh", "Jhansi"): ("Mauranipur", "मऊरानीपुर"),
+    ("Uttar Pradesh", "Sambhal"): ("Chandausi", "चंदौसी"),
+    ("Uttar Pradesh", "Firozabad"): ("शिकोहाबाद",),
+    ("Uttar Pradesh", "Agra"): ("Achhnera", "अछनेरा"),
+    ("Uttar Pradesh", "Mathura"): ("Kosi Kalan", "कोसीकलां", "कोसी कलां"),
+    ("Uttar Pradesh", "Meerut"): ("Mawana", "मवाना"),
+    ("Uttar Pradesh", "Baghpat"): ("Baraut", "बड़ौत"),
+    ("Uttar Pradesh", "Hardoi"): ("Sandila", "संडीला"),
+    ("Uttar Pradesh", "Pilibhit"): ("Bisalpur", "बीसलपुर", "Puranpur", "पूरनपुर"),
+    ("Uttar Pradesh", "Bahraich"): ("Nanpara", "नानपारा"),
+    ("Uttar Pradesh", "Siddharthnagar"): ("Bansi", "बांसी"),
+    ("Uttar Pradesh", "Lucknow"): ("Dubagga", "दुबग्गा"),
+    ("Uttar Pradesh", "Chandauli"): ("Mughalsarai", "मुगलसराय",
+                                    "Pandit Deen Dayal Upadhyaya Nagar"),
+    ("Uttar Pradesh", "Gorakhpur"): ("Mahewa", "महेवा"),
+    # Madhya Pradesh
+    ("Madhya Pradesh", "Sagar"): ("Bina", "बीना", "Khurai", "खुरई"),
+    ("Madhya Pradesh", "Narsinghpur"): ("Gadarwara", "गाडरवारा"),
+    ("Madhya Pradesh", "Khargone"): ("Sanawad", "सनावद"),
+    ("Madhya Pradesh", "Dhar"): ("Badnawar", "बदनावर", "Kukshi", "कुक्षी", "Manawar",
+                                 "मनावर"),
+    ("Madhya Pradesh", "Ratlam"): ("Jaora", "जावरा"),
+    ("Madhya Pradesh", "Shajapur"): ("Shujalpur", "शुजालपुर"),
+    ("Madhya Pradesh", "Barwani"): ("Sendhwa", "सेंधवा"),
+    ("Madhya Pradesh", "Gwalior"): ("Lashkar", "लश्कर", "Dabra", "डबरा"),
+    ("Madhya Pradesh", "Harda"): ("Timarni", "टिमरनी"),
+    ("Madhya Pradesh", "Indore"): ("महू", "सांवेर"),
+    ("Madhya Pradesh", "Dewas"): ("खातेगांव",),
+    ("Madhya Pradesh", "Sehore"): ("आष्टा",),
+    ("Madhya Pradesh", "Vidisha"): ("गंजबासौदा",),
+    ("Madhya Pradesh", "Narmadapuram"): ("पिपरिया",),
+    ("Madhya Pradesh", "Agar Malwa"): ("Susner", "सुसनेर"),
+    ("Madhya Pradesh", "Morena"): ("Sabalgarh", "सबलगढ़"),
+    ("Madhya Pradesh", "Bhind"): ("Gohad", "गोहद"),
+    ("Madhya Pradesh", "Chhindwara"): ("Sausar", "सौंसर", "Pandhurna", "पांढुर्णा"),
+    # Rajasthan
+    ("Rajasthan", "Sawai Madhopur"): ("Gangapur City", "गंगापुर सिटी"),
+    ("Rajasthan", "Karauli"): ("Hindaun", "हिंडौन"),
+    ("Rajasthan", "Alwar"): ("Kherli", "खेरली", "Khairthal", "खैरथल"),
+    ("Rajasthan", "Jaipur"): ("Kotputli", "कोटपुतली", "Chaksu", "चाकसू", "चौमूं"),
+    ("Rajasthan", "Tonk"): ("Niwai", "निवाई", "Malpura", "मालपुरा"),
+    ("Rajasthan", "Chittorgarh"): ("Nimbahera", "निम्बाहेड़ा"),
+    ("Rajasthan", "Bhilwara"): ("Gulabpura", "गुलाबपुरा"),
+    ("Rajasthan", "Ajmer"): ("Bijainagar", "बिजयनगर", "किशनगढ़", "ब्यावर"),
+    ("Rajasthan", "Pali"): ("Sumerpur", "सुमेरपुर"),
+    ("Rajasthan", "Jalore"): ("Bhinmal", "भीनमाल"),
+    ("Rajasthan", "Bikaner"): ("Lunkaransar", "लूणकरणसर", "नोखा"),
+    ("Rajasthan", "Hanumangarh"): ("Nohar", "नोहर", "Bhadra", "भादरा", "Rawatsar", "रावतसर",
+                                   "Pilibanga", "पीलीबंगा"),
+    ("Rajasthan", "Sri Ganganagar"): ("Raisinghnagar", "रायसिंहनगर", "Anupgarh", "अनूपगढ़",
+                                      "Padampur", "पदमपुर", "सूरतगढ़"),
+    ("Rajasthan", "Nagaur"): ("मेड़ता", "Merta City"),
+    ("Rajasthan", "Baran"): ("Chhabra", "छबड़ा"),
+    ("Rajasthan", "Bundi"): ("Keshoraipatan", "केशवरायपाटन"),
+    ("Rajasthan", "Sikar"): ("Sri Madhopur", "श्रीमाधोपुर"),
+    # Punjab
+    ("Punjab", "Ludhiana"): ("जगराओं", "समराला"),
+    ("Punjab", "Patiala"): ("राजपुरा", "Nabha", "नाभा", "Samana", "समाना"),
+    ("Punjab", "Sri Muktsar Sahib"): ("मलोट",),
+    ("Punjab", "Sangrur"): ("सुनाम", "धूरी", "Lehragaga", "लहरागागा"),
+    ("Punjab", "Bathinda"): ("Rampura Phul", "रामपुरा फूल"),
+    ("Punjab", "Fatehgarh Sahib"): ("Mandi Gobindgarh", "मंडी गोबिंदगढ़", "सरहिंद"),
+    ("Punjab", "Gurdaspur"): ("Batala", "बटाला"),
+    ("Punjab", "Kapurthala"): ("Phagwara", "फगवाड़ा"),
+    ("Punjab", "Mansa"): ("Budhlada", "बुढलाडा"),
+    # Haryana
+    ("Haryana", "Karnal"): ("तरावड़ी", "घरौंडा", "असंध"),
+    ("Haryana", "Hisar"): ("आदमपुर", "Barwala", "बरवाला", "Hansi", "हांसी"),
+    ("Haryana", "Sirsa"): ("ऐलनाबाद", "Dabwali", "डबवाली"),
+    ("Haryana", "Kurukshetra"): ("पिहोवा", "थानेसर", "Ladwa", "लाडवा", "Shahabad Markanda"),
+    ("Haryana", "Jind"): ("नरवाना", "Uchana", "उचाना"),
+    ("Haryana", "Sonipat"): ("गोहाना",),
+    ("Haryana", "Fatehabad"): ("Tohana", "टोहाना", "Ratia", "रतिया"),
+    ("Haryana", "Panipat"): ("Samalkha", "समालखा"),
+    ("Haryana", "Kaithal"): ("Pundri", "पूंडरी", "Cheeka", "चीका"),
+    ("Haryana", "Yamunanagar"): ("जगाधरी",),
+    ("Haryana", "Mahendragarh"): ("नारनौल",),
+    ("Haryana", "Nuh"): ("मेवात",),
+    # Gujarat
+    ("Gujarat", "Rajkot"): ("जेतपुर", "जसदण", "धोराजी", "उपलेटा"),
+    ("Gujarat", "Mehsana"): ("विसनगर",),
+    ("Gujarat", "Junagadh"): ("केशोद", "विसावदर"),
+    ("Gujarat", "Amreli"): ("राजुला", "सावरकुंडला"),
+    ("Gujarat", "Sabarkantha"): ("हिम्मतनगर",),
+    ("Gujarat", "Aravalli"): ("मोडासा",),
+    ("Gujarat", "Panchmahal"): ("गोधरा",),
+    ("Gujarat", "Gir Somnath"): ("वेरावल",),
+    ("Gujarat", "Morbi"): ("Halvad", "हलवद", "Wankaner", "वांकानेर"),
+    ("Gujarat", "Surendranagar"): ("Dhrangadhra", "ध्रांगध्रा"),
+    ("Gujarat", "Jamnagar"): ("Jamjodhpur", "जामजोधपुर", "Kalavad", "कालावड"),
+    ("Gujarat", "Patan"): ("Sidhpur", "Siddhpur", "सिद्धपुर"),
+    ("Gujarat", "Ahmedabad"): ("Viramgam", "विरमगाम", "Dholka", "धोलका"),
+    ("Gujarat", "Anand"): ("Khambhat", "खंभात"),
+    ("Gujarat", "Surat"): ("Bardoli", "बारडोली"),
+    # Maharashtra
+    ("Maharashtra", "Nashik"): ("Sinnar", "सिन्नर", "Malegaon", "मालेगाव", "Satana", "सटाणा",
+                                "Kalwan", "कळवण", "Umrane", "उमराणे", "Chandwad", "चांदवड",
+                                "Niphad", "निफाड"),
+    ("Maharashtra", "Pune"): ("Manchar", "मंचर", "Indapur", "इंदापूर", "Daund", "दौंड",
+                              "Gultekdi", "गुलटेकडी", "Market Yard Pune", "जुन्नर"),
+    ("Maharashtra", "Ahilyanagar"): ("Kopargaon", "कोपरगाव", "राहुरी", "संगमनेर"),
+    ("Maharashtra", "Solapur"): ("Akluj", "अकलूज"),
+    ("Maharashtra", "Sangli"): ("तासगाव",),
+    ("Maharashtra", "Kolhapur"): ("इचलकरंजी", "Jaysingpur", "जयसिंगपूर"),
+    ("Maharashtra", "Satara"): ("Phaltan", "फलटण"),
+    ("Maharashtra", "Latur"): ("उदगीर", "Ausa", "औसा"),
+    ("Maharashtra", "Dharashiv"): ("Tuljapur", "तुळजापूर", "Kalamb", "कळंब"),
+    ("Maharashtra", "Beed"): ("Majalgaon", "माजलगाव", "Ambajogai", "अंबाजोगाई"),
+    ("Maharashtra", "Parbhani"): ("Gangakhed", "गंगाखेड"),
+    ("Maharashtra", "Akola"): ("Akot", "अकोट"),
+    ("Maharashtra", "Amravati"): ("Achalpur", "अचलपूर"),
+    ("Maharashtra", "Buldhana"): ("खामगाव",),
+    ("Maharashtra", "Washim"): ("Karanja", "कारंजा"),
+    ("Maharashtra", "Yavatmal"): ("Pusad", "पुसद"),
+    ("Maharashtra", "Wardha"): ("Hinganghat", "हिंगणघाट"),
+    ("Maharashtra", "Nagpur"): ("Katol", "काटोल"),
+    ("Maharashtra", "Jalgaon"): ("Amalner", "अमळनेर", "रावेर"),
+    ("Maharashtra", "Dhule"): ("Shirpur", "शिरपूर"),
+    ("Maharashtra", "Nandurbar"): ("Shahada", "शहादा"),
+    # Karnataka
+    ("Karnataka", "Tumakuru"): ("Tiptur", "तिपटूर", "तुमकूर"),
+    ("Karnataka", "Hassan"): ("Arsikere", "अरसीकेरे"),
+    ("Karnataka", "Ballari"): ("Hosapete", "Hospet", "होसपेट"),
+    ("Karnataka", "Koppal"): ("Gangavathi", "Gangavati", "गंगावती"),
+    ("Karnataka", "Raichur"): ("Sindhanur", "सिंधनूर"),
+    ("Karnataka", "Haveri"): ("रानेबेन्नूर", "ब्यादगी"),
+    # Tamil Nadu
+    ("Tamil Nadu", "Theni"): ("Bodinayakanur", "போடிநாயக்கனூர்", "Chinnamanur", "சின்னமனூர்"),
+    ("Tamil Nadu", "Tiruppur"): ("Kangeyam", "காங்கேயம்", "Udumalpet", "Udumalaipettai",
+                                 "உடுமலைப்பேட்டை"),
+    ("Tamil Nadu", "Dindigul"): ("Palani", "பழனி"),
+    ("Tamil Nadu", "Erode"): ("Sathyamangalam", "சத்தியமங்கலம்"),
+    ("Tamil Nadu", "Namakkal"): ("Rasipuram", "ராசிபுரம்", "Tiruchengode", "திருச்செங்கோடு"),
+    ("Tamil Nadu", "Tiruvarur"): ("Mannargudi", "மன்னார்குடி"),
+    ("Tamil Nadu", "Virudhunagar"): ("Rajapalayam", "ராஜபாளையம்"),
+    ("Tamil Nadu", "Madurai"): ("Mattuthavani", "மாட்டுத்தாவணி"),
+    # Andhra Pradesh and Telangana
+    ("Andhra Pradesh", "Guntur"): ("Tenali", "तेनाली"),
+    ("Andhra Pradesh", "Kurnool"): ("Nandyal", "नंद्याल"),
+    ("Andhra Pradesh", "Anantapur"): ("Hindupur", "हिंदूपुर"),
+    ("Telangana", "Mahabubnagar"): ("Badepally", "Badepalli"),
+    ("Telangana", "Warangal"): ("Kesamudram",),
+    ("Telangana", "Karimnagar"): ("Jammikunta",),
+    ("Telangana", "Siddipet"): ("Gajwel",),
+    ("Telangana", "Nizamabad"): ("Bodhan", "Armoor"),
+    ("Telangana", "Jagtial"): ("Metpally", "Metpalli"),
+    # Kerala
+    ("Kerala", "Idukki"): ("Vandanmedu", "Nedumkandam"),
+    # West Bengal
+    ("West Bengal", "Purba Bardhaman"): ("Kalna", "কালনা", "Katwa", "কাটোয়া", "Memari",
+                                         "মেমারি"),
+    ("West Bengal", "Bankura"): ("Bishnupur", "বিষ্ণুপুর"),
+    ("West Bengal", "Paschim Medinipur"): ("Ghatal", "ঘাটাল"),
+    ("West Bengal", "Cooch Behar"): ("Dinhata", "দিনহাটা"),
+    ("West Bengal", "Murshidabad"): ("Jangipur", "জঙ্গিপুর"),
+    ("West Bengal", "Nadia"): ("Shantipur", "শান্তিপুর", "Kalyani", "কল্যাণী"),
+    ("West Bengal", "North 24 Parganas"): ("Bongaon", "বনগাঁ"),
+    ("West Bengal", "Howrah"): ("Uluberia", "উলুবেড়িয়া"),
+    ("West Bengal", "Dakshin Dinajpur"): ("Gangarampur", "গঙ্গারামপুর"),
+    # Odisha, Jharkhand, Chhattisgarh, Jammu and Kashmir, Himachal Pradesh
+    ("Odisha", "Kalahandi"): ("Kesinga",),
+    ("Odisha", "Koraput"): ("Jeypore",),
+    ("Jharkhand", "Ranchi"): ("Pandra", "पंडरा"),
+    ("Chhattisgarh", "Baloda Bazar"): ("Bhatapara", "भाटापारा"),
+    ("Jammu and Kashmir", "Jammu"): ("Narwal", "नरवाल"),
+    ("Jammu and Kashmir", "Srinagar"): ("Parimpora", "परिमपोरा"),
+    ("Himachal Pradesh", "Solan"): ("Parwanoo", "परवाणू"),
+    ("Himachal Pradesh", "Kullu"): ("Bhuntar", "भुंतर"),
+}
+
+# Town names that are also ordinary words or names: counted as places only with
+# a place context around them, like the names in AMBIGUOUS above.
+AMBIGUOUS = AMBIGUOUS | frozenset({
+    "Hilsa", "हिलसा", "Bina", "बीना", "Lashkar", "लश्कर", "Karanja", "कारंजा", "Kalyani",
+    "कल्याणी", "কল্যাণী", "Bhadra", "भादरा", "Bansi", "बांसी", "Samana", "समाना", "Hansi",
+    "हांसी", "Palani", "Akot", "Ausa", "Kalamb", "Rajgir", "राजगीर",
+})
+
+
+def _merge_extra_forms() -> None:
+    for (state, district), forms in EXTRA_FORMS.items():
+        rows = DISTRICTS[state]
+        for index, row in enumerate(rows):
+            if row[0] == district:
+                rows[index] = (*row, *(form for form in forms if form not in row))
+                break
+        else:  # a misspelt district must fail loudly, not vanish
+            raise KeyError(f"{district}, {state} is not in the gazetteer")
+
+
+_merge_extra_forms()

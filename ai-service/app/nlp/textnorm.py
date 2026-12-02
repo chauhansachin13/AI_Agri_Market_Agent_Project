@@ -189,7 +189,9 @@ _SHORT_SUFFIXES = {
     "deva": ("क", "के", "का", "कि", "को", "से", "मे", "म", "ने", "ला", "चा", "चि", "चे",
              "च्या", "ात", "ाचा", "ाचि", "ाचे", "ाला", "ाना", "िचा", "िचि", "िचे", "िला",
              "मध्ये", "मधे", "मधिल", "हुन", "कडे", "े", "ो"),
-    "beng": ("র", "ের", "এর", "ে", "তে", "কে", "য", "টা", "টি", "ও"),
+    # After a vowel the endings take a glide: লাউ -> লাউয়ের, লাউয়ে.
+    "beng": ("র", "ের", "এর", "ে", "তে", "কে", "য", "টা", "টি", "ও", "যের", "যে", "য়ের",
+             "য়ে"),
     # Tamil inserts a glide after a final vowel: கயா -> கயாவில், மதுரை -> மதுரையில்.
     "taml": ("ை", "ின்", "ில்", "க்கு", "ுக்கு", "லை", "லின்", "லுக்கு", "ும்", "வில்",
              "வின்", "வுக்கு", "வை", "யில்", "யின்", "யை"),
@@ -481,4 +483,8 @@ FUZZY_STOPWORDS = frozenset(w.lower() for w in (
     "sales", "sugar", "sell", "selling", "beech", "bhaiya", "rupee", "rupees", "rupaye",
     "paisa", "wheel", "grade", "quality", "local", "arrival", "arrivals", "demand",
     "supply", "export", "import", "mandiyo", "mandiyon", "dukaan", "godown",
+    # Words of questions this service declines, one letter from a crop name:
+    # "apply for a subsidy" is not a question about apples.
+    "apply", "applied", "applies", "reply", "online", "subsidy", "scheme", "schemes",
+    "insurance", "tractor", "solar", "credit", "pension",
 ))

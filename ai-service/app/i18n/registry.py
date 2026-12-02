@@ -247,7 +247,10 @@ BHOJPURI = LanguageSpec(
              # The habitual -ेला verb (रहेला "stays", बिकेला "sells"), listed
              # rather than matched: Hindi मेला, केला, अकेला and करेला end alike.
              "रहेला", "रहेली", "होला", "होखेला", "मिलेला", "बिकेला", "लागेला", "आवेला", "जाला",
-             "चलेला", "बढ़ेला", "घटेला", "गिरेला", "चढ़ेला", "ऊँच", "जादे"),
+             "चलेला", "बढ़ेला", "घटेला", "गिरेला", "चढ़ेला", "ऊँच", "जादे",
+             # The question tag "…कि ना?" ("or not?"); Hindi says "कि नहीं".
+             # Also अउरी ("more"), केहू ("anyone") and the -ीं of चाहीं.
+             "कि ना", "अउरी", "केहू", "चाहीं", "अबहीं", "रउवा"),
     # The -ईं imperative (बेचीं, रुकीं, बताईं) and the -त बा progressive, both
     # absent from standard Hindi. `\b` is unreliable straight after a Devanagari
     # combining mark, so the word end is asserted explicitly. The negative
@@ -351,6 +354,8 @@ MAITHILI = LanguageSpec(
         "बेचब", "रुकब", "करब", "देब", "कहब", "लेब", "रखब", "बुझब", "जायब", "आयब",
         # The honorific copula and the -ू subjunctive (बेचू, रुकू).
         "छथि", "छै", "छी", "बेचू", "रुकू", "कतय", "कियो", "किनत",
+        # Maithili negation and "now": नहि and एखन, where Hindi has नहीं and अभी.
+        "नहि", "एखन", "रोकब",
     ),
     marker_patterns=(r"\S+ैत\s+अछि", r"\bक[ऽ]\s",),
     crop_names=labels_for("mai"),
@@ -444,6 +449,11 @@ MARATHI = LanguageSpec(
         "काय", "कोण", "झाले", "झाला", "झाली", "मिळतो", "मिळतोय", "मिळेल", "घेतो",
         "घेतात", "करतो", "विकायचा", "ठेवू", "साठवून", "चालू", "कधी", "वाढणार",
         "पडले", "विकावा", "थांबावे", "कशी", "कसे", "जास्त",
+        # Crop names Hindi does not use: "अहमदनगरला कांदा भाव" has no Marathi
+        # function word, but कांदा (onion) and the fused -ला settle it.
+        "कांदा", "कांद्या", "गहू", "गव्हा", "हरभरा", "हरभऱ्या", "बटाटा", "बटाट्या", "वांगी",
+        "कापूस", "कापसा", "भुईमूग", "डाळिंब", "द्राक्षे", "मिरची", "कोथिंबीर", "शेवगा",
+        "मका", "मक्या", "ज्वारी", "भेंडी", "पडवळ", "कारली", "काकडी", "टरबूज",
     ),
     # Case endings fused to the noun, which Hindi does not have: the genitive
     # -चा/-ची/-चे (कांद्याचा, डाळिंबाचा), the dative plural -ांना (द्राक्षांना),

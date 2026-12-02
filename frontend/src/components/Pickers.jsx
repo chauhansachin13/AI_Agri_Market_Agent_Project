@@ -17,6 +17,8 @@ const GROUPS = [
   ['fibre', 'Fibre · रेशा'],
   ['cane', 'Cane & jaggery · गन्ना'],
   ['plantation', 'Plantation · बागान'],
+  ['dryfruit', 'Dry fruit · मेवे'],
+  ['flower', 'Flowers · फूल'],
 ];
 
 export function cropName(crop) {

@@ -182,8 +182,8 @@ TOPIC_TRIGGERS: dict[str, dict[str, int]] = {
         "enwr": 5, "distress sale": 4, "need money": 3, "loan": 2, "godown loan": 5,
         "paise ki zarurat": 3, "paise ki jarurat": 3, "paise chahiye": 3, "fasal par loan": 5,
         "fasal par karz": 5, "need cash": 3, "cash": 2, "other than selling": 4,
-        "instead of selling": 4, "without selling": 4, "bank loan": 4, "bina beche": 4,
-        "bank se loan": 4, "बैंक से लोन": 4, "बैंक लोन": 4, "बिना बेचे": 4, "बेचे बिना": 4,
+        "instead of selling": 4, "without selling": 4, "bank loan": 2, "bina beche": 4,
+        "bank se loan": 2, "बैंक से लोन": 2, "बैंक लोन": 2, "बिना बेचे": 4, "बेचे बिना": 4,
         "गोदाम रसीद": 5, "फसल पर लोन": 5, "फसल पर कर्ज": 5, "अनाज पर लोन": 5,
         "पैसे की ज़रूरत": 3, "पैसे की जरूरत": 3, "पैसों की ज़रूरत": 3, "पैसा चाहिए": 3,
         "मजबूरी में": 3, "लोन": 2, "कर्ज": 2, "ऋण": 2,
@@ -337,6 +337,89 @@ TOPIC_TRIGGERS: dict[str, dict[str, int]] = {
     ), 1),
     "_unit_ton": dict.fromkeys(("ton", "tons", "tonne", "tonnes", "टन", "টন", "டன்"), 1),
 }
+
+
+# Cues added in the December 2026 pass where a topic had almost nothing in a
+# language: Bengali and Tamil had one to four cues for most topics, Marathi
+# and romanised Hindi few for procurement, loans and helplines. Weights follow
+# the table above; a weight already set there wins.
+_ADDED_TOPIC_TRIGGERS: dict[str, dict[str, int]] = {
+    "msp": {
+        "सरकारी खरीद भाव": 5, "सरकारी खरीद मूल्य": 5, "sarkari kharid bhav": 5,
+        "msp kitna": 4, "msp kya hai": 4, "sarkari bhaav": 3, "সরকারি মূল্য": 3,
+        "সরকারি দামে": 3, "அரசு கொள்முதல் விலை": 4, "किमान आधारभूत": 4,
+    },
+    "procurement": {
+        "purchase centre": 4, "purchase center": 4, "procurement centre": 4,
+        "procurement center": 4, "kharid kendra": 3, "sarkari kendra": 3,
+        "खरीद केंद्र": 4, "सरकारी केंद्र": 3, "क्रय केंद्र": 4, "खरेदी केंद्र": 4,
+        "ক্রয় কেন্দ্র": 4, "সরকারি কেন্দ্র": 4, "கொள்முதல் மையம்": 4,
+    },
+    "season": {
+        "सबसे कम होते": 4, "सबसे कम होता": 4, "सबसे कम होती": 4, "सबसे कम रहते": 4,
+        "सबसे ज्यादा होते": 4, "सबसे ज्यादा होता": 4, "best months": 4,
+        "cheapest months": 4, "costliest months": 4, "कवना महीना": 4, "कवना महिना": 4,
+        "வரத்து எப்போது": 4, "எப்போது அதிகம்": 4, "எப்போது குறைவு": 4,
+        "কখন ওঠে": 4, "কখন আসে": 4, "কোন সময় পাওয়া": 4, "எப்போது வரும்": 4,
+        "எப்போது கிடைக்கும்": 4, "சீசன்": 3, "कधी येतो": 4, "कधी येते": 4, "हंगाम कधी": 4,
+        "कहिया सस्ता": 4, "कहिया आवेला": 4,
+    },
+    "storage": {
+        "cold store": 3, "what care": 4, "precautions": 4, "precaution": 4,
+        "क्या सावधानी": 4, "सावधानी": 3, "काय काळजी": 4, "काळजी घ्यावी": 4,
+        "how to protect": 3, "kitne din tikega": 4, "kitne din tikta": 4,
+        "কতদিন রাখা যায়": 5, "পচন": 3, "எத்தனை நாள் வைக்கலாம்": 5, "किती दिवस टिकतो": 5,
+        "किती दिवस टिकते": 5,
+    },
+    "terms": {
+        "மாடல் விலை": 5, "மாடல்": 4, "का मतलब": 3, "matlab kya": 3, "म्हणजे काय": 3,
+        "মানে কী": 3, "என்றால் என்ன": 3, "what does it mean": 3,
+        "modal rate": 5, "मॉडल रेट": 5, "মডেল দাম": 5, "average price": 3, "औसत भाव": 3,
+        "সর্বোচ্চ দাম": 4, "সর্বনিম্ন দাম": 3, "அதிகபட்ச விலை": 4, "குறைந்தபட்ச விலை": 3,
+        "किमान दर": 3, "कमाल दर": 4,
+    },
+    "data": {
+        "website": 3, "वेबसाइट": 3, "किस साइट": 4, "कहां से लेते": 4, "कहाँ से लेते": 4,
+        "ওয়েবসাইট": 3, "இணையதளம்": 3,
+        "source kya": 4, "स्रोत": 3, "सोर्स": 3, "সূত্র": 3, "কোন ওয়েবসাইট": 4, "ஆதாரம்": 3,
+        "माहिती कुठून": 4, "भाव कुठून": 4, "দাম কোথা থেকে": 5, "விலை எங்கிருந்து": 5,
+    },
+    "charges": {
+        "mandi shulk": 4, "मंडी फीस": 4, "আড়তদারের কমিশন": 4, "மண்டி கட்டணம்": 4,
+    },
+    "transport": {
+        # Not romanised "bhada": spelling folding makes it "badha" (has it risen).
+        "गाड़ी भाड़ा": 4, "मालवाहतूक": 3, "ভাড়া": 2,
+        "வண்டி வாடகை": 4,
+    },
+    "quality": {
+        "nami kitni": 4, "kitni nami": 4,
+        "গ্রেডিং": 4, "தரம்": 2, "தரம் பிரித்து": 4,
+    },
+    "loan": {
+        "godam rasid": 5, "godown receipt": 5, "warehouse loan": 5, "गोदाम कर्ज": 5,
+        "गुदाम रसीद": 5, "গুদামের রসিদ": 5, "ফসলের উপর ঋণ": 5, "சேமிப்புக் கிடங்கு": 4,
+        "तारण": 3,
+    },
+    "helpline": {
+        "किसान कॉल सेंटर": 5, "phone number": 3, "फोन नंबर": 3, "ফোন নম্বর": 3,
+        "தொலைபேசி எண்": 3, "ஹெல்ப்லைன்": 5, "விவசாயிகள் அழைப்பு": 5,
+    },
+    "policy": {
+        "export band": 5, "niryat par rok": 5, "আমদানি শুল্ক": 4, "आयात": 2,
+    },
+    "fpo": {
+        "fpc": 4, "उत्पादक संगठन": 5, "उत्पादक कंपनी": 5,
+    },
+    "farming": {
+        "பூச்சி மருந்து": 4, "পোকা মারার": 4, "রোগ": 3, "औषध फवारणी": 4, "इल्ली": 4,
+        "माहू": 4, "keet": 3, "कीट": 3,
+    },
+}
+for _topic, _cues in _ADDED_TOPIC_TRIGGERS.items():
+    for _cue, _weight in _cues.items():
+        TOPIC_TRIGGERS[_topic].setdefault(_cue, _weight)
+del _topic, _cues, _cue, _weight
 
 # (cue, cue, topic): both cues present make a question about the topic.
 _PAIRS = (
