@@ -33,6 +33,7 @@ Four labelled sets, each with a different relationship to the code:
 | `challenge` | 222 | blind, before reading the lexicon | yes | development set |
 | `holdout_v1` | 141 | after the challenge fixes | after its first run | first run = unseen |
 | `holdout` (v2) | 100 | after every fix above | after its first run, 3 bugs | first run = unseen |
+| `holdout_v3` | 125 | before the December 2026 pass | after its second run | see below |
 
 A holdout is scored **once, untouched**, and that first run is the number
 quoted as unseen. Fixing anything it exposed turns it into development data.
@@ -195,6 +196,84 @@ tomorrow in Pune" expected a decline, and the service now answers weather
 questions with the forecast (tagged `relabelled` in the file). The next
 unseen figure needs a new holdout.
 
+### The December 2026 pass: fresh questions before and after
+
+Every development set already scored 100%, so a better number could only mean
+something on questions the system had never been tuned against. Two sets were
+written for the pass **before any of its code changed**, and committed first
+(`f1a0f78`):
+
+- `eval/holdout_v3.py`, 125 questions in seven languages leaning on what real
+  questions carry and the older sets rarely do: the mandi town instead of the
+  district (Lasalgaon, Pollachi, Unjha, Azadpur), old place names (Gurgaon,
+  Allahabad, Mysore, Burdwan), PIN codes, romanised Hindi, spelling slips, and
+  five crops outside the 73 then covered (tagged `uncovered-crop`);
+- `eval/rag_holdout_v2.py`, 85 knowledge questions on cards the first RAG
+  holdout never asked about (procurement, warehouse loans, FPOs, mandi
+  charges, retail prices), more Bhojpuri and Maithili, place-changing
+  follow-ups, and market questions salted with knowledge words.
+
+Each was scored before the pass and again after it, with **only totals read
+in between**, so no fix could lean on a particular question.
+
+| | Before the pass | After the pass |
+|---|---|---|
+| Understanding the question (125) | **80.8%** | **93.6%** |
+| — intent / language / crop / place | 89.6 / 96.8 / 94.4 / 97.4% | 96.8 / 98.4 / 98.4 / 100% |
+| Knowledge answers (85) | **90.6%** | **90.6%** |
+| — answered from the right card | 81.4% | 83.1% |
+
+The honest reading: **80.8% is an unseen figure** for the system before the
+pass. **93.6% is optimistic**: the same developer wrote the set and the fixes,
+and some phrasings the pass added are close to ones in the set, even though
+its failures were never read until the second run. One of its sentences was
+also spot-checked by hand once during the pass (no change followed). The
+knowledge answers did not move on that second run; the routing did, slightly.
+
+What the pass changed, each a class of question rather than one sentence:
+
+- **35 more commodities** (73 → 108): horse gram, cowpea, linseed, niger seed,
+  safflower, guar, seed spices (coriander seed, fennel, ajwain, methi seed,
+  dry ginger, tamarind), eleven vegetables, sapota, custard apple, amla,
+  jackfruit, muskmelon, pear, walnut, raisins, makhana, cashew, jasmine and
+  marigold, each named in all seven languages, with a season card that
+  states months only where they hold across the growing states. Niger seed
+  and safflower have an MSP the table does not carry yet; they are marked so
+  the service never tells a farmer "there is no MSP".
+- **A crop word beats a place it resembles**: kathal is jackfruit, not
+  Kaithal; karela is not Kerala; भिंडीला is okra, not Bhind; "apply for a
+  subsidy" is not a question about apples. A place written out exactly, or
+  one that explains more of the word (நெல்லையில் is Nellai, not paddy), still
+  wins.
+- **About 200 more mandi towns and native-script spellings** (तरावड़ी, Tiptur,
+  Sinnar, गोहाना, Bodinayakanur …), with town names that are also ordinary
+  words (हिलसा the fish, लश्कर "army", बीना a name) counted only with a
+  market around them.
+- **A place name shared by two states follows the question's language**:
+  a Marathi speaker's औरंगाबाद is Chhatrapati Sambhajinagar.
+- **Phrase families** for trend ("kab sudhrega", "how is it moving", "असर"),
+  sell ("what should I do", "क्या करूं", "विकावं की थांबावं") and buyer
+  questions ("कहां बेचीं", "পাইকার", "யாருக்கு விற்பது") in every language;
+  romanised Hindi with a crop name ("jalandhar aloo mandi rate"); Bhojpuri
+  "कि ना" and Maithili "नहि", "एखन"; Marathi crop names and the fused -ला.
+- **Topic cues** where a language had almost none (Bengali and Tamil had one
+  to four for most topics), and "which mandi" kept as a market question even
+  beside "MSP" or "transport".
+- **A named district leads the answer.** Prices are ranked by what the farmer
+  takes home after transport, so "पुण्यात?" (in Pune?) was answered with an
+  Ahilyanagar mandi described as "near Pune". The answer now opens with the
+  best mandi in the district asked about and lists the neighbours after it.
+  This was also the one question on the first RAG holdout that had begun to
+  fail as the synthetic prices moved with the date.
+
+After the second run both sets were fixed against, so they are development
+data now: 123/125 and 85/85. The two NLP misses left are labels a reader
+could dispute (a Bhojpuri buyer question with no buyer word, and a Motihari
+question in Hindi-shaped Bhojpuri). Not fixed and still open: a PIN code
+inside a three-digit region shared by two districts (413512 is Latur, read as
+Solapur), and eggs, which are in Agmarknet but are not a crop. The next
+unseen figure needs another fresh set, ideally written by someone else.
+
 ### Forecasting
 
 The old evaluation forecast each series from a single origin — today. The
@@ -277,6 +356,9 @@ Found while finishing the knowledge base and testing the app in a browser
 - Forecasting is measured on synthetic reference series (see above).
 - The RAG holdout is 148 questions written by the same person; it has been
   fixed against since its first run, so only that run is an unseen figure.
+- The December 2026 sets were written by the developer who made the pass's
+  fixes; their "after" figures are optimistic, and both have been fixed
+  against since.
 - Nothing here is a field accuracy figure: that needs logs from real farmers.
 
 ## Reproduce
@@ -289,6 +371,8 @@ cd ai-service
 .venv/bin/python -m eval.run_eval --grounding --set challenge
 .venv/bin/python -m eval.rag_eval -v                          # knowledge base, development set
 .venv/bin/python -m eval.rag_eval --set holdout -v            # the former RAG holdout
+.venv/bin/python -m eval.run_eval --nlp --set holdout-v3 -v  # the December 2026 set
+.venv/bin/python -m eval.rag_eval --set holdout-v2 -v         # the December 2026 RAG set
 .venv/bin/python -m eval.report                               # refreshes the Accuracy page
 ```
 

@@ -20,6 +20,11 @@ First run, 2026-12-01, before the pass (totals only were read): answers
 77/85 = 90.6%; answered in the language asked 79/85; answer mode right
 70/85; topic right 69/85; answered from the right card 48/59; market
 questions hijacked by a card 2/12.
+
+Second run, after the pass, before anything was fixed against it: answers
+77/85 = 90.6% (unchanged); answer mode 72/85; topic 70/85; right card
+49/59; hijacked 2/12. It was fixed against after the second run, so it is
+development data now.
 """
 
 from __future__ import annotations

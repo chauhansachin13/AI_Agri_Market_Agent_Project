@@ -1,8 +1,8 @@
 {
   "current": {
-    "generated": "2026-11-30",
+    "generated": "2026-12-01",
     "coverage": {
-      "crops": 73,
+      "crops": 108,
       "states": 32,
       "districts": 555,
       "pincode_prefixes": 369,
@@ -27,19 +27,27 @@
       },
       "holdout-v1": {
         "n": 141,
-        "query_accuracy": 0.972,
+        "query_accuracy": 0.986,
         "intent_accuracy": 1.0,
-        "crop_accuracy": 0.986,
-        "language_accuracy": 0.993,
-        "location_accuracy": 0.99
+        "crop_accuracy": 1.0,
+        "language_accuracy": 1.0,
+        "location_accuracy": 0.98
       },
       "holdout": {
         "n": 100,
-        "query_accuracy": 0.88,
-        "intent_accuracy": 0.95,
-        "crop_accuracy": 0.97,
-        "language_accuracy": 0.98,
-        "location_accuracy": 0.97
+        "query_accuracy": 0.99,
+        "intent_accuracy": 1.0,
+        "crop_accuracy": 0.99,
+        "language_accuracy": 1.0,
+        "location_accuracy": 1.0
+      },
+      "holdout-v3": {
+        "n": 125,
+        "query_accuracy": 0.984,
+        "intent_accuracy": 0.992,
+        "crop_accuracy": 1.0,
+        "language_accuracy": 0.992,
+        "location_accuracy": 1.0
       }
     },
     "retrieval": {
@@ -73,8 +81,8 @@
         "retrieval_hit3": 1.0,
         "retrieval_mrr": 1.0,
         "retrieval_hit1_dense": 0.214,
-        "retrieval_hit1_lexical": 0.748,
-        "retrieval_hit1_hybrid": 0.756,
+        "retrieval_hit1_lexical": 0.763,
+        "retrieval_hit1_hybrid": 0.779,
         "hijacked": 0
       },
       "former_holdout": {
@@ -84,14 +92,31 @@
         "abstention_accuracy": 1.0,
         "answer_language_accuracy": 1.0,
         "mode_accuracy": 1.0,
-        "topic_accuracy": 1.0,
+        "topic_accuracy": 0.993,
         "lead_accuracy": 1.0,
         "retrieval_hit1": 1.0,
         "retrieval_hit3": 1.0,
         "retrieval_mrr": 1.0,
         "retrieval_hit1_dense": 0.217,
-        "retrieval_hit1_lexical": 0.726,
+        "retrieval_hit1_lexical": 0.717,
         "retrieval_hit1_hybrid": 0.698,
+        "hijacked": 0
+      },
+      "holdout_v2": {
+        "n": 85,
+        "answer_accuracy": 1.0,
+        "knowledge_accuracy": 1.0,
+        "abstention_accuracy": 1.0,
+        "answer_language_accuracy": 0.929,
+        "mode_accuracy": 1.0,
+        "topic_accuracy": 1.0,
+        "lead_accuracy": 1.0,
+        "retrieval_hit1": 1.0,
+        "retrieval_hit3": 1.0,
+        "retrieval_mrr": 1.0,
+        "retrieval_hit1_dense": 0.22,
+        "retrieval_hit1_lexical": 0.78,
+        "retrieval_hit1_hybrid": 0.763,
         "hijacked": 0
       }
     }
@@ -193,6 +218,50 @@
           "n": 148,
           "answer_accuracy": 0.149,
           "knowledge_accuracy": 0.029
+        }
+      }
+    },
+    "december_pass": {
+      "measured": "2026-12-01",
+      "note": "Two fresh sets, written before the pass and committed first (f1a0f78). 'before' is their first run, on the system as it was; 'after' is the second run, after the pass and before anything was fixed against them. The same developer wrote the sets and the fixes, so 'after' is an optimistic estimate rather than an independent test.",
+      "nlp_holdout_v3": {
+        "before": {
+          "n": 125,
+          "query_accuracy": 0.808,
+          "intent_accuracy": 0.896,
+          "language_accuracy": 0.968,
+          "crop_accuracy": 0.944,
+          "location_accuracy": 0.974
+        },
+        "after": {
+          "n": 125,
+          "query_accuracy": 0.936,
+          "intent_accuracy": 0.968,
+          "language_accuracy": 0.984,
+          "crop_accuracy": 0.984,
+          "location_accuracy": 1.0
+        }
+      },
+      "rag_holdout_v2": {
+        "before": {
+          "n": 85,
+          "answer_accuracy": 0.906,
+          "knowledge_accuracy": 0.898,
+          "answer_language_accuracy": 0.929,
+          "mode_accuracy": 0.824,
+          "topic_accuracy": 0.812,
+          "lead_accuracy": 0.814,
+          "hijacked": 2
+        },
+        "after": {
+          "n": 85,
+          "answer_accuracy": 0.906,
+          "knowledge_accuracy": 0.898,
+          "answer_language_accuracy": 0.929,
+          "mode_accuracy": 0.847,
+          "topic_accuracy": 0.824,
+          "lead_accuracy": 0.831,
+          "hijacked": 2
         }
       }
     }

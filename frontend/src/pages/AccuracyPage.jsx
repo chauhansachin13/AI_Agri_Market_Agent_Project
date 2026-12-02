@@ -120,6 +120,7 @@ export default function AccuracyPage() {
   const forecastBefore = history.forecast_before || {};
   const rag = history.rag;
   const ragNow = current.rag || {};
+  const december = history.december_pass;
 
   return (
     <div className="mx-auto max-w-4xl space-y-4 px-4 py-4 sm:space-y-6 lg:py-8">
@@ -230,6 +231,57 @@ export default function AccuracyPage() {
             {ragNow.dev?.n} development questions{' '}
             {percent(ragNow.dev?.answer_accuracy ?? 0)} (the original system:{' '}
             {percent(rag.original_system.dev.answer_accuracy)}).
+          </p>
+        </Section>
+      )}
+
+      {december && (
+        <Section
+          eyebrow={`Fresh questions · ${december.measured}`}
+          title="Did the latest accuracy pass help on new questions?"
+          hi="क्या सुधार नए सवालों पर भी दिखा?"
+        >
+          <Legend before="Before the pass" after="After the pass, not yet fixed against" />
+          <h3 className="mt-4 text-sm font-semibold">
+            Understanding the question · {december.nlp_holdout_v3.before.n} questions
+          </h3>
+          <div className="mt-1 divide-y">
+            {NLP_FIELDS.map(([key, label, hint]) => (
+              <Comparison
+                key={key}
+                label={label}
+                hint={hint}
+                before={december.nlp_holdout_v3.before[key]}
+                after={december.nlp_holdout_v3.after[key]}
+              />
+            ))}
+          </div>
+          <h3 className="mt-5 text-sm font-semibold">
+            Knowledge answers · {december.rag_holdout_v2.before.n} questions
+          </h3>
+          <div className="mt-1 divide-y">
+            {[
+              ['answer_accuracy', 'Whole answer right', 'पूरा जवाब सही'],
+              ['lead_accuracy', 'Answered from the right card', 'सही जानकारी से जवाब'],
+              ['answer_language_accuracy', 'Answered in the language asked', 'उसी भाषा में'],
+            ].map(([key, label, hint]) => (
+              <Comparison
+                key={key}
+                label={label}
+                hint={hint}
+                before={december.rag_holdout_v2.before[key]}
+                after={december.rag_holdout_v2.after[key]}
+              />
+            ))}
+          </div>
+          <p className="muted mt-4 text-xs leading-relaxed">
+            Both sets were written and committed before the pass changed any code, and scored
+            once before it and once after, reading only totals in between. The same developer
+            wrote the sets and the fixes, so the second figure is an optimistic estimate, not an
+            independent test. Fixed against since, they now score{' '}
+            {percent(current.nlp?.['holdout-v3']?.query_accuracy ?? 0)} and{' '}
+            {percent(ragNow.holdout_v2?.answer_accuracy ?? 0)} as development data; the next
+            honest figure needs another fresh set.
           </p>
         </Section>
       )}

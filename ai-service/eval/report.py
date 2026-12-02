@@ -89,6 +89,39 @@ RAG_HISTORY = {
 }
 
 
+# The December 2026 accuracy pass, measured on two sets written for it
+# (eval/holdout_v3.py, eval/rag_holdout_v2.py) before any of its changes. Each
+# was scored before the pass and again after it, totals only read until the
+# second run; they were fixed against after that, so `current` reports them
+# as development data. Not recomputable: the code they measured is gone.
+DECEMBER_HISTORY = {
+    "measured": "2026-12-01",
+    "note": (
+        "Two fresh sets, written before the pass and committed first (f1a0f78). "
+        "'before' is their first run, on the system as it was; 'after' is the "
+        "second run, after the pass and before anything was fixed against them. "
+        "The same developer wrote the sets and the fixes, so 'after' is an "
+        "optimistic estimate rather than an independent test."
+    ),
+    "nlp_holdout_v3": {
+        "before": {"n": 125, "query_accuracy": 0.808, "intent_accuracy": 0.896,
+                   "language_accuracy": 0.968, "crop_accuracy": 0.944,
+                   "location_accuracy": 0.974},
+        "after": {"n": 125, "query_accuracy": 0.936, "intent_accuracy": 0.968,
+                  "language_accuracy": 0.984, "crop_accuracy": 0.984,
+                  "location_accuracy": 1.0},
+    },
+    "rag_holdout_v2": {
+        "before": {"n": 85, "answer_accuracy": 0.906, "knowledge_accuracy": 0.898,
+                   "answer_language_accuracy": 0.929, "mode_accuracy": 0.824,
+                   "topic_accuracy": 0.812, "lead_accuracy": 0.814, "hijacked": 2},
+        "after": {"n": 85, "answer_accuracy": 0.906, "knowledge_accuracy": 0.898,
+                  "answer_language_accuracy": 0.929, "mode_accuracy": 0.847,
+                  "topic_accuracy": 0.824, "lead_accuracy": 0.831, "hijacked": 2},
+    },
+}
+
+
 def _rag(name: str) -> dict:
     cases = rag_eval.case_set(name)
     metrics = _quiet(rag_eval.evaluate_answers, cases)
@@ -104,7 +137,7 @@ def _rag(name: str) -> dict:
 
 def build() -> dict:
     nlp = {}
-    for name in ("dataset", "challenge", "holdout-v1", "holdout"):
+    for name in ("dataset", "challenge", "holdout-v1", "holdout", "holdout-v3"):
         cases = case_set(name)
         metrics = _quiet(evaluate_nlp, cases)
         nlp[name] = {"n": len(cases), **{k: round(metrics[k], 3) for k in NLP_KEYS}}
@@ -121,7 +154,8 @@ def build() -> dict:
         "grounding": {k: round(v, 3) for k, v in grounding.items()},
         # The holdout here is the former blind set: fixed against since its
         # first run, so it is development data now (see history.rag).
-        "rag": {"dev": _rag("dev"), "former_holdout": _rag("holdout")},
+        "rag": {"dev": _rag("dev"), "former_holdout": _rag("holdout"),
+                "holdout_v2": _rag("holdout-v2")},
     }
 
 
@@ -129,6 +163,7 @@ def main() -> int:
     previous = json.loads(REPORT_PATH.read_text()) if REPORT_PATH.exists() else {}
     history = previous.get("history", {})
     history.setdefault("rag", RAG_HISTORY)
+    history.setdefault("december_pass", DECEMBER_HISTORY)
     report = {"current": build(), "history": history}
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
     REPORT_PATH.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")

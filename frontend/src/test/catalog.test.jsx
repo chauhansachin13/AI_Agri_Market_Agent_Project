@@ -43,8 +43,21 @@ describe('Accuracy page', () => {
     );
     const unseen = report.history.first_unseen_runs.holdout.query_accuracy;
     const original = report.history.original_parser.holdout.query_accuracy;
-    expect(screen.getByText('Whole question right')).toBeInTheDocument();
+    expect(screen.getAllByText('Whole question right').length).toBeGreaterThan(0);
     expect(screen.getAllByText(`${(unseen * 100).toFixed(1)}%`).length).toBeGreaterThan(0);
     expect(screen.getAllByText(`${(original * 100).toFixed(1)}%`).length).toBeGreaterThan(0);
+  });
+
+  it('shows the fresh sets before and after the December pass, with the caveat', () => {
+    render(
+      <MemoryRouter>
+        <AccuracyPage />
+      </MemoryRouter>,
+    );
+    const { before, after } = report.history.december_pass.nlp_holdout_v3;
+    expect(screen.getByText('Did the latest accuracy pass help on new questions?')).toBeInTheDocument();
+    expect(screen.getAllByText(`${(before.query_accuracy * 100).toFixed(1)}%`).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(`${(after.query_accuracy * 100).toFixed(1)}%`).length).toBeGreaterThan(0);
+    expect(screen.getByText(/optimistic estimate, not an\s+independent test/)).toBeInTheDocument();
   });
 });

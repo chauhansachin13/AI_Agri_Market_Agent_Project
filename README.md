@@ -8,7 +8,7 @@ from **live Government of India data**, never from the language model's memory.
 Farmers can reach it through the web app or over **WhatsApp**, see a **trained
 price forecast** for the week ahead, get a **weather-driven supply warning**,
 and sell directly through a **farmer–buyer marketplace**. It understands
-**73 Agmarknet commodities** and **555 districts in every state and union
+**108 Agmarknet commodities** and **555 districts in every state and union
 territory with mandis**, however the farmer spells them.
 
 > Sachin Chauhan (25CSM1S13) · M.Tech CSE, National Institute of Technology
@@ -213,7 +213,7 @@ Chapter 6.3 lists future work. All of it is built:
 
 Plus things the report does not mention but a farmer needs:
 
-- **All of India, however it is spelled.** 73 commodities named in all seven
+- **All of India, however it is spelled.** 108 commodities named in all seven
   languages, 555 districts with their old names (Allahabad, Gurgaon, Calcutta)
   and the market towns farmers actually name (Lasalgaon, Unjha, Khanna,
   Koyambedu), 369 PIN regions, inflected forms (नाशिकमध्ये, কলকাতায়,
@@ -431,9 +431,9 @@ cd ai-service && .venv/bin/python -m eval.run_eval     # accuracy report
 The suites run fully offline — no API keys, no database, no network.
 
 ```bash
-cd ai-service && .venv/bin/python -m pytest tests/ -q   # 646 tests
+cd ai-service && .venv/bin/python -m pytest tests/ -q   # 696 tests
 cd backend    && npm test                               # 147 tests
-cd frontend   && npm test                               # 57 tests
+cd frontend   && npm test                               # 90 tests
 ```
 
 ### What the accuracy harness measures
@@ -532,7 +532,7 @@ model is no better than a naive guess. See
 - The intent classifier weakens on queries spanning two intents, and on
   questions about *effects* ("what will the export ban do to onion prices");
   multi-label classification is the intended fix.
-- The commodity table covers 73 of the 300+ commodities Agmarknet lists, and
+- The commodity table covers 108 of the 300+ commodities Agmarknet lists, and
   the gazetteer the market towns farmers name most; anything else falls back to
   the district or state, or to no crop.
 - Romanised Hindi whose only Hindi words are crop names ("jalandhar aloo

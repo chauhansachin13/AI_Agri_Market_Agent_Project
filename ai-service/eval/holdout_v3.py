@@ -22,6 +22,12 @@ fully undo: treat it as a careful estimate, not an independent test.
 First run, 2026-12-01, before the pass (totals only were read):
 whole query 101/125 = 80.8%; intent 89.6%, language 96.8%, crop 94.4%,
 location 97.4% (76 with a place).
+
+Second run, after the pass, before anything was fixed against it: whole query
+117/125 = 93.6%; intent 96.8%, language 98.4%, crop 98.4%, location 100%.
+During the pass one of its sentences was spot-checked by hand once, with no
+change following from it. It was fixed against after the second run, so it
+is development data now.
 """
 
 from __future__ import annotations
