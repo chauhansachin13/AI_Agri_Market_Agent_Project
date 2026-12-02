@@ -6,10 +6,12 @@ import SignInPrompt from '../components/SignInPrompt.jsx';
 import useCatalog from '../hooks/useCatalog.js';
 import * as api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useSnackbar } from '../context/SnackbarContext.jsx';
 
 export default function ProfilePage() {
   const { user, updateProfile } = useAuth();
   const catalog = useCatalog();
+  const { show } = useSnackbar();
   const [form, setForm] = useState({
     name: user?.name || '',
     preferredLanguage: user?.preferredLanguage || 'auto',
@@ -60,6 +62,7 @@ export default function ProfilePage() {
           .filter(Boolean),
       });
       setSaved(true);
+      show('Profile saved · जानकारी सेव हो गई');
     } catch (caught) {
       setError(caught.message);
     }

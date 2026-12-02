@@ -118,7 +118,9 @@ export default function TrendChart({ points = [], trend, prediction, crop }) {
               strokeWidth={2.5}
               dot={false}
               activeDot={{ r: 4 }}
-              isAnimationActive={false}
+              // The line draws itself in, left to right, the first time.
+              animationDuration={900}
+              animationEasing="ease-out"
             />
           </LineChart>
         </ResponsiveContainer>

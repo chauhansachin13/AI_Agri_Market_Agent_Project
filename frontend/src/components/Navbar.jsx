@@ -41,7 +41,7 @@ function readTheme() {
 }
 
 const iconButton =
-  'flex h-10 w-10 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 active:bg-white/20';
+  'ripple flex h-10 w-10 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 active:bg-white/20';
 
 export default function Navbar() {
   const { isAuthenticated, user, signOut } = useAuth();
@@ -127,11 +127,19 @@ export default function Navbar() {
 
           <button
             type="button"
-            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            onClick={() => {
+              // Fade the colours across for a moment instead of flashing them.
+              const root = document.documentElement;
+              root.classList.add('theme-fade');
+              window.setTimeout(() => root.classList.remove('theme-fade'), 350);
+              setTheme(theme === 'dark' ? 'light' : 'dark');
+            }}
             className={iconButton}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           >
-            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+            <span key={theme} className="animate-spin-in">
+              <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+            </span>
           </button>
 
           {isAuthenticated ? (
@@ -172,7 +180,7 @@ export default function Navbar() {
       </nav>
 
       {open && (
-        <div id="mobile-nav" className="border-t border-white/10 bg-[rgb(var(--surface))] text-soil-900 shadow-lift dark:text-soil-100 lg:hidden">
+        <div id="mobile-nav" className="animate-rise-in border-t border-white/10 bg-[rgb(var(--surface))] text-soil-900 shadow-lift dark:text-soil-100 lg:hidden">
           <ul className="container-page py-2">
             {LINKS.map((link) => (
               <li key={link.to}>

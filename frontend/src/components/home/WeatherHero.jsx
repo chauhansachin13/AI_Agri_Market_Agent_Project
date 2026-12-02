@@ -1,9 +1,12 @@
 import { useAuth } from '../../context/AuthContext.jsx';
+import AnimatedNumber from '../AnimatedNumber.jsx';
 import Icon from '../Icon.jsx';
 
 /**
  * The top of the home screen: who you are, today's weather where you farm,
- * and a small picture of the fields. A still illustration, not an animation.
+ * and a small picture of the fields. The sky moves a little, as a weather
+ * app's does — the sun's rays turn, clouds drift, rain falls on a rainy day —
+ * on plain HTML layers the compositor animates, never on the SVG paths.
  */
 const PLACE_HI = {
   Patna: 'पटना', Pune: 'पुणे', Kolkata: 'कोलकाता', Chennai: 'चेन्नई',
@@ -24,6 +27,40 @@ export function condition(day) {
   if (day.rainfall_mm > 0) return { icon: 'partly', hi: 'हल्के बादल' };
   return { icon: 'sun', hi: 'साफ़ मौसम' };
 }
+
+// Short rays around the sun, turned very slowly.
+function SunRays() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 80 80" className="h-full w-full">
+      <g className="stroke-harvest-400/80" strokeWidth="3" strokeLinecap="round">
+        {Array.from({ length: 8 }, (_, i) => {
+          const angle = (i * Math.PI) / 4;
+          const x1 = 40 + Math.cos(angle) * 30;
+          const y1 = 40 + Math.sin(angle) * 30;
+          const x2 = 40 + Math.cos(angle) * 37;
+          const y2 = 40 + Math.sin(angle) * 37;
+          return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} />;
+        })}
+      </g>
+    </svg>
+  );
+}
+
+// A flat cloud: three overlapping rounded blocks. The drift is on an inner
+// layer, so a size or position transform on the outer one is kept.
+function Cloud({ className, drift }) {
+  return (
+    <span aria-hidden="true" className={`absolute block ${className}`}>
+      <span className="relative block h-6 w-16 animate-drift" style={drift}>
+        <span className="absolute bottom-0 left-0 h-4 w-16 rounded-full bg-white/90 dark:bg-white/10" />
+        <span className="absolute bottom-1.5 left-3 h-5 w-7 rounded-full bg-white/90 dark:bg-white/10" />
+        <span className="absolute bottom-1 left-7 h-4 w-6 rounded-full bg-white/90 dark:bg-white/10" />
+      </span>
+    </span>
+  );
+}
+
+const RAIN_DROPS = [8, 17, 26, 35, 44, 53, 62, 71, 80, 89];
 
 function Fields() {
   return (
@@ -64,8 +101,29 @@ export default function WeatherHero({ weather, place, status }) {
       className="relative overflow-hidden rounded-2xl bg-sky-100 shadow-card dark:bg-navy-900"
     >
       {/* The sun by day, the moon by night: a picture, not a forecast. */}
-      <span aria-hidden="true" className="absolute right-6 top-5 h-12 w-12 rounded-full bg-harvest-300 dark:hidden" />
-      <span aria-hidden="true" className="absolute right-6 top-5 hidden h-10 w-10 rounded-full bg-amber-100 shadow-[inset_-10px_-4px_0_0_theme(colors.navy.900)] dark:block" />
+      <span aria-hidden="true" className="absolute right-6 top-5 h-12 w-12 animate-sun-rise dark:hidden">
+        <span className="absolute -inset-4 block animate-slow-spin">
+          <SunRays />
+        </span>
+        <span className="absolute inset-0 rounded-full bg-harvest-300" />
+      </span>
+      <span aria-hidden="true" className="absolute right-6 top-5 hidden h-10 w-10 animate-sun-rise rounded-full bg-amber-100 shadow-[inset_-10px_-4px_0_0_theme(colors.navy.900)] dark:block" />
+      <Cloud className="right-24 top-8" drift={{ animationDuration: '9s' }} />
+      <Cloud
+        className="right-2 top-[4.5rem] scale-75"
+        drift={{ animationDuration: '12s', animationDelay: '-4s' }}
+      />
+      {sky?.icon === 'rain' && (
+        <span aria-hidden="true" className="absolute inset-x-0 top-14 block h-16">
+          {RAIN_DROPS.map((left, i) => (
+            <span
+              key={left}
+              className="absolute top-0 block h-3 w-0.5 animate-rain rounded-full bg-sky-600/60 dark:bg-sky-300/50"
+              style={{ left: `${left}%`, animationDelay: `${(i % 5) * 0.21}s` }}
+            />
+          ))}
+        </span>
+      )}
       <Fields />
 
       <div className="relative px-4 pb-28 pt-4 text-navy-900 dark:text-white">
@@ -83,7 +141,15 @@ export default function WeatherHero({ weather, place, status }) {
 
         {today && sky && (
           <div className="mt-3 flex items-end gap-3">
-            <p className="text-5xl font-bold tabular-nums leading-none">{Math.round(today.max_temp_c)}°</p>
+            <p className="text-5xl font-bold tabular-nums leading-none">
+              {/* Counts up to today's figure as the card opens. */}
+              <AnimatedNumber
+                value={Math.round(today.max_temp_c)}
+                fromOnMount={Math.round(today.max_temp_c) - 8}
+                duration={800}
+              />
+              °
+            </p>
             <div className="pb-1 leading-tight">
               <p className="flex items-center gap-1.5 font-semibold" lang="hi">
                 <Icon name={sky.icon} className="h-4 w-4" />

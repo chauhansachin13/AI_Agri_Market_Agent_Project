@@ -433,7 +433,7 @@ The suites run fully offline — no API keys, no database, no network.
 ```bash
 cd ai-service && .venv/bin/python -m pytest tests/ -q   # 696 tests
 cd backend    && npm test                               # 147 tests
-cd frontend   && npm test                               # 90 tests
+cd frontend   && npm test                               # 100 tests
 ```
 
 ### What the accuracy harness measures

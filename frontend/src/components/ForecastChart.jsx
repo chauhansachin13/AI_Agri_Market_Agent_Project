@@ -177,7 +177,10 @@ export default function ForecastChart({ history = [], forecast, crop }) {
               stroke="none"
               fill={colour}
               fillOpacity={0.15}
-              isAnimationActive={false}
+              // The range opens once the past has been drawn.
+              animationBegin={750}
+              animationDuration={600}
+              animationEasing="ease-out"
             />
 
             <Line
@@ -186,7 +189,8 @@ export default function ForecastChart({ history = [], forecast, crop }) {
               stroke="#78716c"
               strokeWidth={2}
               dot={false}
-              isAnimationActive={false}
+              animationDuration={800}
+              animationEasing="ease-out"
             />
             <Line
               type="monotone"
@@ -195,7 +199,10 @@ export default function ForecastChart({ history = [], forecast, crop }) {
               strokeWidth={2.5}
               strokeDasharray="5 4"
               dot={false}
-              isAnimationActive={false}
+              // The estimate carries on from where the past ends.
+              animationBegin={750}
+              animationDuration={500}
+              animationEasing="ease-out"
             />
             {observedRows.length > 0 && (
               <ReferenceLine

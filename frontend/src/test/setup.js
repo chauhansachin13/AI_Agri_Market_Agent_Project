@@ -41,3 +41,16 @@ if (typeof globalThis.matchMedia === 'undefined') {
     removeListener() {},
   });
 }
+
+// jsdom has no PointerEvent, so pointer events reach handlers without their
+// coordinates or button. A MouseEvent carries both; this is enough for the
+// sheet's drag and the tap ripple to be tested.
+if (typeof globalThis.PointerEvent === 'undefined') {
+  globalThis.PointerEvent = class PointerEvent extends MouseEvent {
+    constructor(type, params = {}) {
+      super(type, params);
+      this.pointerId = params.pointerId ?? 1;
+      this.pointerType = params.pointerType ?? 'mouse';
+    }
+  };
+}

@@ -112,6 +112,7 @@ function useScrollToTop() {
 
 export default function App() {
   useScrollToTop();
+  const { pathname } = useLocation();
   return (
     // On phones the floating bottom bar would cover the last few lines, so
     // every page ends above it.
@@ -120,6 +121,9 @@ export default function App() {
       <main className="flex-1">
         <RouteErrorBoundary>
           <Suspense fallback={<PageFallback />}>
+          {/* Each page rises in a few pixels as it opens: transform and
+              opacity only, over a third of a second. */}
+          <div key={pathname} className="animate-page-enter">
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/chat" element={<ChatPage />} />
@@ -139,6 +143,7 @@ export default function App() {
             />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </div>
           </Suspense>
         </RouteErrorBoundary>
       </main>

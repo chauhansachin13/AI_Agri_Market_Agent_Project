@@ -7,6 +7,8 @@ import SignInPrompt from '../components/SignInPrompt.jsx';
 import useCatalog from '../hooks/useCatalog.js';
 import * as api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useSnackbar } from '../context/SnackbarContext.jsx';
+import { stagger } from '../motion/stagger.js';
 
 const STATUS = {
   active: { en: 'Watching', hi: 'देख रहे हैं', className: 'chip-mandi' },
@@ -27,6 +29,7 @@ const rupees = (value) =>
 export default function AlertsPage() {
   const { isAuthenticated, user } = useAuth();
   const catalog = useCatalog();
+  const { show } = useSnackbar();
   const [alerts, setAlerts] = useState([]);
   const [form, setForm] = useState({
     crop: 'Wheat',
@@ -65,6 +68,7 @@ export default function AlertsPage() {
     try {
       await api.createAlert({ ...form, targetPrice: target });
       setForm({ ...form, targetPrice: '' });
+      show(`Alert added: we will tell you when it reaches ${rupees(target)} · अलर्ट जुड़ गया`);
       await load();
     } catch (caught) {
       setError(caught.message);
@@ -85,6 +89,13 @@ export default function AlertsPage() {
     try {
       if (action === 'delete') await api.deleteAlert(alert.id);
       else await api.updateAlert(alert.id, { status: action });
+      show(
+        {
+          delete: 'Alert removed · अलर्ट हटा दिया',
+          paused: 'Alert paused · अलर्ट रोका',
+          active: 'Alert is watching again · अलर्ट फिर चालू',
+        }[action],
+      );
       await load();
     } catch (caught) {
       setError(caught.message);
@@ -248,13 +259,14 @@ export default function AlertsPage() {
 
           {alerts.length > 0 && (
             <ul className="surface divide-y overflow-hidden">
-              {alerts.map((alert) => {
+              {alerts.map((alert, index) => {
                 const mark = STATUS[alert.status] || STATUS.paused;
                 const below = alert.direction === 'below';
                 return (
                   <li
                     key={alert.id}
-                    className="flex items-start gap-3 px-4 py-3"
+                    className="flex animate-rise-in items-start gap-3 px-4 py-3"
+                    style={stagger(index)}
                     data-testid="alert-row"
                   >
                     <span

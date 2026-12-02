@@ -81,8 +81,16 @@
   /* --- buttons ----------------------------------------------------------- */
   .btn {
     @apply inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-xl px-4 py-2.5;
-    @apply text-sm font-semibold transition-colors duration-150;
+    @apply text-sm font-semibold duration-150;
     @apply disabled:pointer-events-none disabled:opacity-50;
+    /* Room for the tap ripple, and a slight give under the thumb. */
+    @apply relative isolate overflow-hidden active:scale-[0.97];
+    transition-property: color, background-color, border-color, transform;
+  }
+
+  /* A surface that shows the tap ripple (see motion/ripple.js). */
+  .ripple {
+    @apply relative isolate overflow-hidden;
   }
 
   .btn-primary {
@@ -148,8 +156,22 @@
   }
 
   /* --- loading ----------------------------------------------------------- */
+  /* A grey block with a soft light passing over it, as Android apps load. */
   .skeleton {
     @apply relative overflow-hidden rounded-lg bg-soil-200/70 dark:bg-soil-800;
+  }
+
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+    animation: shimmer 1.5s ease-in-out infinite;
+  }
+
+  .dark .skeleton::after {
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.07), transparent);
   }
 }
 
@@ -159,6 +181,9 @@
   .home-grid {
     display: grid;
     gap: 1rem;
+    /* An explicit, shrinkable column: left to size itself, the column took
+       the width of the longest unwrapped mandi name and ran off a phone. */
+    grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'weather' 'ask' 'prices' 'advice' 'links';
   }
 
@@ -174,10 +199,138 @@
   }
 }
 
-/* Respect a reader who has asked the OS to reduce motion. */
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* The tap ripple: a circle of the text colour that spreads and fades. */
+.ripple-ink {
+  position: absolute;
+  z-index: -1;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: currentColor;
+  opacity: 0;
+  transform: scale(0);
+  animation: ripple 0.6s cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes ripple {
+  from {
+    transform: scale(0);
+    opacity: 0.22;
+  }
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+/* The bottom sheet slides up on a phone and settles in the middle on a wide
+   screen; closing plays the same movement back faster. */
+.sheet-scrim {
+  animation: fade-in 0.25s ease-out;
+}
+
+.sheet-scrim[data-closing] {
+  animation: fade-out 0.2s ease-in forwards;
+}
+
+.sheet-panel {
+  animation: sheet-up 0.36s cubic-bezier(0.05, 0.7, 0.1, 1);
+}
+
+.sheet-panel[data-closing] {
+  animation: sheet-down 0.22s cubic-bezier(0.3, 0, 0.8, 0.15) forwards;
+}
+
+@media (min-width: 1024px) {
+  .sheet-panel {
+    animation-name: dialog-in;
+  }
+
+  .sheet-panel[data-closing] {
+    animation-name: dialog-out;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* The snackbar rises above the bottom bar and drops away. */
+.snackbar {
+  animation: snack-in 0.32s cubic-bezier(0.05, 0.7, 0.1, 1);
+}
+
+.snackbar[data-leaving] {
+  animation: snack-out 0.2s ease-in forwards;
+}
+
+@keyframes snack-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes snack-out {
+  to {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+/* Switching theme fades the colours instead of flashing them. Set on <html>
+   for a moment by the theme button only. */
+html.theme-fade,
+html.theme-fade * {
+  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease,
+    fill 0.3s ease !important;
+}
+
+/* Respect a reader who has asked the OS to reduce motion: everything lands
+   on its final frame at once, with no stagger wait. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }

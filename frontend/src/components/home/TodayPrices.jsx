@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import useCatalog from '../../hooks/useCatalog.js';
 import useTodayRates from '../../hooks/useTodayRates.js';
+import { stagger } from '../../motion/stagger.js';
 import { firstLetter } from '../../utils/text.js';
 import Icon from '../Icon.jsx';
 
@@ -50,15 +51,15 @@ export default function TodayPrices({ state }) {
         </ul>
       ) : (
         <ul className="divide-y">
-          {rows.map((row) => {
+          {rows.map((row, index) => {
             const crop = catalog.crops.find((item) => item.commodity === row.commodity);
             const label = crop?.labels?.[shown] || crop?.labels?.hi || row.commodity;
             const english = crop?.labels?.en || row.commodity.split('(')[0];
             return (
-              <li key={row.commodity}>
+              <li key={row.commodity} className="animate-rise-in" style={stagger(index)}>
                 <Link
                   to={`/dashboard?crop=${encodeURIComponent(row.commodity)}`}
-                  className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-soil-50 active:bg-soil-100 dark:hover:bg-white/[0.03]"
+                  className="ripple flex items-center gap-3 px-4 py-3 transition-colors hover:bg-soil-50 active:bg-soil-100 dark:hover:bg-white/[0.03]"
                 >
                   {/* The first letter of the crop's name, as a contact list shows a
                       person's: quicker to scan than a picture. */}

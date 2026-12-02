@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 
+import { stagger } from '../motion/stagger.js';
 import Icon from './Icon.jsx';
 import { freshness } from './MandiCard.jsx';
 
@@ -22,10 +23,10 @@ export default function MandiRow({ record, rank, best = false }) {
   });
 
   return (
-    <li data-testid="mandi-row">
+    <li data-testid="mandi-row" className="animate-rise-in" style={stagger(rank - 1)}>
       <Link
         to={`/prices?${params}`}
-        className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-soil-50 active:bg-soil-100 dark:hover:bg-white/[0.03]"
+        className="ripple flex items-center gap-3 px-4 py-3 transition-colors hover:bg-soil-50 active:bg-soil-100 dark:hover:bg-white/[0.03]"
       >
         <span
           aria-hidden="true"

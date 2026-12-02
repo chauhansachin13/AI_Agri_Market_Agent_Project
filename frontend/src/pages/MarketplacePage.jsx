@@ -10,6 +10,8 @@ import SignInPrompt from '../components/SignInPrompt.jsx';
 import useCatalog from '../hooks/useCatalog.js';
 import * as api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useSnackbar } from '../context/SnackbarContext.jsx';
+import { stagger } from '../motion/stagger.js';
 import { firstLetter } from '../utils/text.js';
 
 const rupees = (value) =>
@@ -78,15 +80,15 @@ function AskVsMandi({ ask, reference }) {
   );
 }
 
-function ListingCard({ listing, label, onSelect }) {
+function ListingCard({ listing, label, onSelect, index = 0 }) {
   const place = [listing.location?.district, listing.location?.state].filter(Boolean).join(', ');
   return (
-    <li>
+    <li className="animate-rise-in" style={stagger(index)}>
       <button
         type="button"
         onClick={() => onSelect(listing)}
         data-testid="listing-card"
-        className="surface flex w-full items-start gap-3 p-4 text-left transition-colors hover:border-navy-300 active:bg-soil-50 dark:active:bg-white/[0.03]"
+        className="surface ripple flex w-full items-start gap-3 p-4 text-left transition-[border-color,transform] duration-150 hover:border-navy-300 active:scale-[0.99]"
       >
         <span
           aria-hidden="true"
@@ -137,8 +139,8 @@ export default function MarketplacePage() {
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState(null);
   const [selling, setSelling] = useState(false);
-  const [listed, setListed] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
+  const { show } = useSnackbar();
   const [bid, setBid] = useState('');
 
   const load = useCallback(async () => {
@@ -190,7 +192,7 @@ export default function MarketplacePage() {
       });
       setForm(EMPTY_FORM);
       setSelling(false);
-      setListed(true);
+      show('Listed. Buyers can now send you offers · आपकी फसल सूची में आ गई');
       await load();
     } catch (caught) {
       setError(caught.message);
@@ -203,6 +205,7 @@ export default function MarketplacePage() {
     try {
       await api.makeOffer(selected._id, { pricePerQuintal: Number(bid) });
       setBid('');
+      show('Offer sent · ऑफर भेज दिया');
       await openListing(selected);
     } catch (caught) {
       setError(caught.message);
@@ -215,6 +218,13 @@ export default function MarketplacePage() {
       if (action === 'accept') await api.acceptOffer(offer._id);
       else if (action === 'reject') await api.rejectOffer(offer._id);
       else await api.withdrawOffer(offer._id);
+      show(
+        {
+          accept: 'Offer accepted · ऑफर मंज़ूर',
+          reject: 'Offer declined · ऑफर मना किया',
+          withdraw: 'Offer withdrawn · ऑफर वापस लिया',
+        }[action],
+      );
       await openListing(selected);
       await load();
     } catch (caught) {
@@ -356,15 +366,6 @@ export default function MarketplacePage() {
             {status === 'ready' && <span className="muted font-normal"> ({listings.length})</span>}
           </h2>
 
-          {listed && (
-            <p className="flex items-start gap-2 rounded-xl bg-mandi-100 px-4 py-3 text-sm text-mandi-900 dark:bg-mandi-500/15 dark:text-mandi-200">
-              <Icon name="checkCircle" className="h-5 w-5 shrink-0" />
-              <span>
-                Listed. Buyers can now send you offers · <span lang="hi">आपकी फसल सूची में आ गई</span>
-              </span>
-            </p>
-          )}
-
           {error && !selected && (
             <ErrorNote title="Something went wrong" hi="कुछ गड़बड़ हुई" detail={error} onRetry={load} />
           )}
@@ -397,9 +398,10 @@ export default function MarketplacePage() {
 
           {listings.length > 0 && (
             <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-              {listings.map((listing) => (
+              {listings.map((listing, index) => (
                 <ListingCard
                   key={listing._id}
+                  index={index}
                   listing={listing}
                   label={cropLabel(catalog, listing.crop)}
                   onSelect={openListing}

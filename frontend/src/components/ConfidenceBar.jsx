@@ -22,7 +22,7 @@ function Track({ percent, color, className }) {
   return (
     <div className={`overflow-hidden rounded-full bg-black/10 dark:bg-white/10 ${className}`}>
       <div
-        className="h-full rounded-full"
+        className="h-full origin-left animate-bar-fill rounded-full"
         style={{ width: `${percent}%`, backgroundColor: color }}
       />
     </div>

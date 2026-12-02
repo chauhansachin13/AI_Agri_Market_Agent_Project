@@ -6,6 +6,7 @@ import useCatalog from '../hooks/useCatalog.js';
 import { useLocation } from '../hooks/useLocation.js';
 import { useVoice } from '../hooks/useVoice.js';
 import { SPEECH_TAGS, suggestionsFor } from '../data/questions.js';
+import { stagger } from '../motion/stagger.js';
 import ConfidenceBar from './ConfidenceBar.jsx';
 import Icon from './Icon.jsx';
 
@@ -161,7 +162,9 @@ function AnswerParts({ parts, language, trend }) {
       {main.map((part, index) => (
         <p
           key={index}
-          className={`flex gap-2.5 ${
+          // The answer arrives line by line, a beat apart.
+          style={stagger(index, 70)}
+          className={`flex animate-rise-in gap-2.5 ${
             part.kind === 'advice' ? 'rounded-xl bg-navy-50 px-3 py-2 dark:bg-navy-500/15' : ''
           }`}
         >
@@ -355,13 +358,13 @@ export default function ChatBot() {
               </div>
             </div>
             <ul className="divide-y border-t">
-              {suggestionsFor(language === 'auto' ? 'hi' : language).map((suggestion) => (
-                <li key={suggestion}>
+              {suggestionsFor(language === 'auto' ? 'hi' : language).map((suggestion, index) => (
+                <li key={suggestion} className="animate-rise-in" style={stagger(index + 1, 55)}>
                   <button
                     type="button"
                     onClick={() => send(suggestion)}
                     disabled={pending}
-                    className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm transition-colors hover:bg-soil-50 active:bg-soil-100 dark:hover:bg-white/[0.03]"
+                    className="ripple flex w-full items-center gap-3 px-4 py-3 text-left text-sm transition-colors hover:bg-soil-50 active:bg-soil-100 dark:hover:bg-white/[0.03]"
                   >
                     <Icon name="chat" className="h-4 w-4 shrink-0 text-navy-500 dark:text-navy-300" />
                     <span className="flex-1">{suggestion}</span>
@@ -376,7 +379,7 @@ export default function ChatBot() {
         {messages.map((message, index) => {
           if (message.role === 'farmer') {
             return (
-              <div key={index} className="flex justify-end">
+              <div key={index} className="flex animate-slide-in-right justify-end">
                 <p className="max-w-[80%] break-words rounded-2xl rounded-br-md bg-navy-700 px-4 py-2.5 text-sm text-white dark:bg-navy-600">
                   {message.text}
                 </p>
@@ -385,7 +388,7 @@ export default function ChatBot() {
           }
           if (message.role === 'error') {
             return (
-              <div key={index} className="flex justify-start">
+              <div key={index} className="flex animate-rise-in justify-start">
                 <p className="max-w-[85%] rounded-2xl bg-red-100 px-4 py-2.5 text-sm text-red-900 dark:bg-red-900/30 dark:text-red-200">
                   {message.text}
                 </p>
@@ -393,7 +396,7 @@ export default function ChatBot() {
             );
           }
           return (
-            <div key={index} className="flex justify-start">
+            <div key={index} className="flex animate-rise-in justify-start">
               <AgentBubble
                 response={message.response}
                 language={language}
@@ -409,15 +412,16 @@ export default function ChatBot() {
 
         {pending && (
           <div
-            className="flex w-fit items-center gap-2 rounded-2xl rounded-bl-md border bg-[rgb(var(--surface))] px-4 py-3 text-sm"
+            className="flex w-fit animate-rise-in items-center gap-2 rounded-2xl rounded-bl-md border bg-[rgb(var(--surface))] px-4 py-3 text-sm"
             data-testid="thinking"
           >
+            {/* Three dots that bounce in turn, as a typing indicator does. */}
             {[0, 1, 2].map((dot) => (
               <span
                 key={dot}
                 aria-hidden="true"
-                className="h-2 w-2 animate-pulse rounded-full bg-navy-400"
-                style={{ animationDelay: `${dot * 0.2}s` }}
+                className="h-2 w-2 animate-typing rounded-full bg-navy-500 dark:bg-navy-300"
+                style={{ animationDelay: `${dot * 0.15}s` }}
               />
             ))}
             <span className="muted ml-1">सोच रहा हूँ…</span>

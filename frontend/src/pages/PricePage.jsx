@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
+import AnimatedNumber from '../components/AnimatedNumber.jsx';
 import ConfidenceBar from '../components/ConfidenceBar.jsx';
 import ErrorNote from '../components/ErrorNote.jsx';
 import ForecastChart from '../components/ForecastChart.jsx';
@@ -65,7 +66,8 @@ export function PriceSummary({ name, hi, place, series, trend, forecast }) {
 
       <p className="mt-3 flex flex-wrap items-baseline gap-x-2">
         <span className="text-3xl font-bold tabular-nums text-navy-800 dark:text-white">
-          ₹{rupees(latest.modal_price)}
+          {/* Rolls to the new figure when the crop or place changes. */}
+          <AnimatedNumber value={latest.modal_price} format={(v) => `₹${rupees(v)}`} />
         </span>
         <span className="muted text-sm">per quintal · प्रति क्विंटल</span>
       </p>
@@ -86,7 +88,7 @@ export function PriceSummary({ name, hi, place, series, trend, forecast }) {
           </p>
           <p className="text-right leading-tight">
             <span className="block text-lg font-bold tabular-nums" data-testid="summary-ahead">
-              ₹{rupees(ahead.value)}
+              <AnimatedNumber value={ahead.value} format={(v) => `₹${rupees(v)}`} />
             </span>
             <span
               className={`inline-flex items-center gap-0.5 text-xs font-semibold ${
@@ -272,8 +274,16 @@ export default function PricePage() {
             <div
               role="group"
               aria-label="How far back · कितने दिन पीछे"
-              className="inline-flex rounded-xl bg-soil-200/60 p-1 dark:bg-white/[0.06]"
+              className="relative grid grid-cols-3 rounded-xl bg-soil-200/60 p-1 dark:bg-white/[0.06]"
             >
+              {/* One thumb that slides to the chosen period. */}
+              <span
+                aria-hidden="true"
+                className="absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-lg bg-[rgb(var(--surface))] shadow-card transition-transform duration-300 ease-emphasized dark:bg-white/[0.14]"
+                style={{
+                  transform: `translateX(${Math.max(WINDOWS.findIndex((w) => w.days === days), 0) * 100}%)`,
+                }}
+              />
               {WINDOWS.map((option) => (
                 <button
                   key={option.days}
@@ -281,9 +291,9 @@ export default function PricePage() {
                   aria-pressed={days === option.days}
                   aria-label={`${option.en} · ${option.hi}`}
                   onClick={() => setDays(option.days)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`relative rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                     days === option.days
-                      ? 'bg-[rgb(var(--surface))] text-navy-800 shadow-card dark:bg-white/[0.14] dark:text-white'
+                      ? 'text-navy-800 dark:text-white'
                       : 'text-soil-600 hover:text-navy-800 dark:text-soil-300 dark:hover:text-white'
                   }`}
                 >

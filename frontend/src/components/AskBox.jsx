@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useQuery } from '../context/QueryContext.jsx';
 import { SPEECH_TAGS, suggestionsFor } from '../data/questions.js';
 import { useVoice } from '../hooks/useVoice.js';
+import { stagger } from '../motion/stagger.js';
 import Icon from './Icon.jsx';
 
 /**
@@ -98,12 +99,12 @@ export default function AskBox() {
       )}
 
       <ul className="mt-3 flex flex-wrap gap-2" aria-label="Questions to try · ये पूछकर देखें">
-        {quick.map((question) => (
-          <li key={question}>
+        {quick.map((question, index) => (
+          <li key={question} className="animate-pop-in" style={stagger(index + 2, 60)}>
             <button
               type="button"
               onClick={() => go(question)}
-              className="rounded-full border px-3 py-1.5 text-left text-sm text-navy-800 transition-colors hover:border-navy-300 hover:bg-navy-50 active:bg-navy-100 dark:text-navy-100 dark:hover:bg-white/5"
+              className="ripple rounded-full border px-3 py-1.5 text-left text-sm text-navy-800 transition-colors hover:border-navy-300 hover:bg-navy-50 active:bg-navy-100 dark:text-navy-100 dark:hover:bg-white/5"
             >
               {question}
             </button>
