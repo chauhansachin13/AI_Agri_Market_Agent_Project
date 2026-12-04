@@ -273,6 +273,7 @@ export default function MarketplacePage() {
                   type="button"
                   onClick={() => setSelling(false)}
                   aria-label="Cancel · रद्द करें"
+                  title="Cancel · रद्द करें"
                   className="-mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-soil-500 hover:bg-soil-100 dark:hover:bg-white/10"
                 >
                   <Icon name="close" />

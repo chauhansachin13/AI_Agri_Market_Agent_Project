@@ -63,6 +63,7 @@ export default function AskBox() {
             onClick={voice.listening ? voice.stop : voice.start}
             aria-pressed={voice.listening}
             aria-label={voice.listening ? 'Stop listening' : 'Speak your question · बोलकर पूछें'}
+            title={voice.listening ? 'Stop listening · रोकें' : 'Speak your question · बोलकर पूछें'}
             className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors ${
               voice.listening
                 ? 'bg-red-600 text-white'

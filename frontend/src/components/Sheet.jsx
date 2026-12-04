@@ -115,6 +115,7 @@ export default function Sheet({ title, onClose, children, testId }) {
               type="button"
               onClick={requestClose}
               aria-label="Close · बंद करें"
+              title="Close · बंद करें"
               className="ripple -mr-2 -mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-soil-500 hover:bg-soil-100 dark:hover:bg-white/10"
             >
               <Icon name="close" />

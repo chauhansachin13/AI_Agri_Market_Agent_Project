@@ -4,6 +4,8 @@ import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-r
 import BottomNav from './components/BottomNav.jsx';
 import Footer from './components/Footer.jsx';
 import Navbar from './components/Navbar.jsx';
+import Sidebar from './components/Sidebar.jsx';
+import TopBar from './components/TopBar.jsx';
 import HomePage from './pages/HomePage.jsx';
 import { useAuth } from './context/AuthContext.jsx';
 
@@ -114,41 +116,46 @@ export default function App() {
   useScrollToTop();
   const { pathname } = useLocation();
   return (
-    // On phones the floating bottom bar would cover the last few lines, so
-    // every page ends above it.
-    <div className="flex min-h-screen flex-col pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-0">
-      <Navbar />
-      <main className="flex-1">
-        <RouteErrorBoundary>
-          <Suspense fallback={<PageFallback />}>
-          {/* Each page rises in a few pixels as it opens: transform and
-              opacity only, over a third of a second. */}
-          <div key={pathname} className="animate-page-enter">
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/chat" element={<ChatPage />} />
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/prices" element={<PricePage />} />
-            <Route path="/alerts" element={<AlertsPage />} />
-            <Route path="/market" element={<MarketplacePage />} />
-            <Route path="/accuracy" element={<AccuracyPage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route
-              path="/profile"
-              element={
-                <RequireAuth>
-                  <ProfilePage />
-                </RequireAuth>
-              }
-            />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-          </div>
-          </Suspense>
-        </RouteErrorBoundary>
-      </main>
-      <Footer />
-      <BottomNav />
-    </div>
+    <>
+      {/* On a wide screen the pages sit beside a fixed sidebar. */}
+      <Sidebar />
+      {/* On phones the floating bottom bar would cover the last few lines,
+          so every page ends above it. */}
+      <div className="flex min-h-screen flex-col pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pl-60">
+        <Navbar />
+        <TopBar />
+        <main className="flex-1">
+          <RouteErrorBoundary>
+            <Suspense fallback={<PageFallback />}>
+              {/* Each page rises in a few pixels as it opens: transform and
+                  opacity only, over a third of a second. */}
+              <div key={pathname} className="animate-page-enter">
+                <Routes>
+                  <Route path="/" element={<HomePage />} />
+                  <Route path="/chat" element={<ChatPage />} />
+                  <Route path="/dashboard" element={<Dashboard />} />
+                  <Route path="/prices" element={<PricePage />} />
+                  <Route path="/alerts" element={<AlertsPage />} />
+                  <Route path="/market" element={<MarketplacePage />} />
+                  <Route path="/accuracy" element={<AccuracyPage />} />
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route
+                    path="/profile"
+                    element={
+                      <RequireAuth>
+                        <ProfilePage />
+                      </RequireAuth>
+                    }
+                  />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </div>
+            </Suspense>
+          </RouteErrorBoundary>
+        </main>
+        <Footer />
+        <BottomNav />
+      </div>
+    </>
   );
 }

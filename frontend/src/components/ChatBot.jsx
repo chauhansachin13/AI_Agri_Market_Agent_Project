@@ -342,8 +342,8 @@ export default function ChatBot() {
   ].filter(Boolean);
 
   return (
-    <section className="flex h-full flex-col" data-testid="chatbot">
-      <div className="flex-1 space-y-4 overflow-y-auto p-1" role="log" aria-live="polite">
+    <section className="flex h-full min-h-0 flex-col" data-testid="chatbot">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-1" role="log" aria-live="polite">
         {messages.length === 0 && (
           <div className="surface overflow-hidden">
             <div className="flex items-start gap-3 p-4">
@@ -480,7 +480,7 @@ export default function ChatBot() {
             }`}
             aria-pressed={voice.listening}
             aria-label={voice.listening ? 'Stop listening' : 'Speak your question'}
-            title={voice.listening ? 'Stop' : 'Speak'}
+            title={voice.listening ? 'Stop listening · रोकें' : 'Speak your question · बोलकर पूछें'}
           >
             {/* While listening, rings spread out like sound from the mic. */}
             {voice.listening &&

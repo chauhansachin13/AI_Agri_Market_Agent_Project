@@ -13,14 +13,17 @@ export default function ChatPage() {
   const [showWork, setShowWork] = useState(false);
 
   return (
-    <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-8 lg:grid-cols-[minmax(0,1fr)_380px]">
-      <div className="flex min-h-[70vh] flex-col">
+    // On a wide screen the chat fills the window below the header, as a
+    // messaging app does: the conversation scrolls, the box stays at the foot,
+    // and the working beside it scrolls on its own.
+    <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-8 lg:h-[calc(100dvh-4rem)] lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_380px] lg:px-6 lg:py-5">
+      <div className="flex min-h-[70vh] flex-col lg:min-h-0">
         {/* Every other page has one; screen readers jump between pages by it. */}
         <h1 className="sr-only">Ask the mandi assistant · मंडी सहायक से पूछें</h1>
         <ChatBot />
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-4 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
         {latest && (
           <button
             type="button"

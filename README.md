@@ -242,6 +242,10 @@ Plus things the report does not mention but a farmer needs:
 - **Installable and offline.** A service worker caches the shell and the last
   good price responses, and marks cached figures with `X-From-Cache` so the UI
   can say the number may be stale. Installable to an Android home screen.
+- **Phone and desktop.** A phone gets a bottom bar and one-hand sheets. A
+  screen 1024px or wider gets a sidebar with every page, an ask box in the top
+  bar of every page (press `/` to type in it), a full-height chat with the
+  reasoning beside it, and the price board as a table that sorts by any column.
 
 ### How personalisation stays private
 
@@ -433,7 +437,7 @@ The suites run fully offline — no API keys, no database, no network.
 ```bash
 cd ai-service && .venv/bin/python -m pytest tests/ -q   # 696 tests
 cd backend    && npm test                               # 147 tests
-cd frontend   && npm test                               # 100 tests
+cd frontend   && npm test                               # 113 tests
 ```
 
 ### What the accuracy harness measures

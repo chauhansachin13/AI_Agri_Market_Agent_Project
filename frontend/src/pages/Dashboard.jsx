@@ -5,6 +5,7 @@ import ErrorNote from '../components/ErrorNote.jsx';
 import Icon from '../components/Icon.jsx';
 import { TREND_MARK, freshness } from '../components/MandiCard.jsx';
 import MandiRow from '../components/MandiRow.jsx';
+import MandiTable from '../components/MandiTable.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import { CropSelect, DistrictSelect, StateSelect } from '../components/Pickers.jsx';
 import useCatalog from '../hooks/useCatalog.js';
@@ -82,16 +83,18 @@ export default function Dashboard() {
     <div className="container-page py-4 lg:py-8">
       <PageHeader title="Mandi prices" hi="आसपास की मंडियों के ताज़ा भाव" />
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
+      {/* The choices sit in one row above the board on a wide screen, so the
+          table gets the full width and every column shows without scrolling. */}
+      <div className="grid grid-cols-1 gap-4">
         <form
           aria-label="Crop and place · फसल और जगह"
-          className="surface grid grid-cols-2 gap-3 p-4 lg:sticky lg:top-20"
+          className="surface grid grid-cols-2 gap-3 p-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]"
           onSubmit={(event) => {
             event.preventDefault();
             load();
           }}
         >
-          <label className="col-span-2 block text-sm">
+          <label className="col-span-2 block text-sm lg:col-span-1">
             <span className="label">Crop · फसल</span>
             <CropSelect catalog={catalog} value={crop} onChange={setCrop} />
           </label>
@@ -141,6 +144,7 @@ export default function Dashboard() {
               onClick={load}
               disabled={status === 'loading'}
               aria-label="Refresh prices · भाव फिर से लाएँ"
+              title="Refresh prices · भाव फिर से लाएँ"
               className="ml-auto flex h-10 w-10 items-center justify-center rounded-full text-navy-700 transition-colors hover:bg-soil-200/70 disabled:opacity-60 dark:text-navy-200 dark:hover:bg-white/10"
             >
               <Icon
@@ -191,8 +195,9 @@ export default function Dashboard() {
 
           {sorted.length > 0 && (
             <>
+              {/* A list on a phone, a sortable table on a wide screen. */}
               <ul
-                className={`surface divide-y overflow-hidden transition-opacity ${
+                className={`surface divide-y overflow-hidden transition-opacity lg:hidden ${
                   status === 'loading' ? 'opacity-60' : ''
                 }`}
                 aria-busy={status === 'loading'}
@@ -206,6 +211,12 @@ export default function Dashboard() {
                   />
                 ))}
               </ul>
+              <div
+                className={`hidden transition-opacity lg:block ${status === 'loading' ? 'opacity-60' : ''}`}
+                aria-busy={status === 'loading'}
+              >
+                <MandiTable records={sorted} />
+              </div>
               <p className="muted mt-2 px-1 text-xs">
                 {sorted.length} mandis · ₹ per quintal · प्रति क्विंटल
                 {age ? ` · ${age.en} · ${age.hi}` : ''}

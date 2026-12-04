@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 
 const SECTIONS = [
   {
@@ -19,6 +19,9 @@ const SOURCES = [
 ];
 
 export default function Footer() {
+  // The chat fills the window on a wide screen, as a messaging app does; a
+  // footer under it would only push its box out of view.
+  if (useLocation().pathname === '/chat') return null;
   return (
     // Phone apps have no footer: on a phone the menu holds these links.
     <footer className="mt-auto hidden border-t bg-[rgb(var(--surface))] lg:block">

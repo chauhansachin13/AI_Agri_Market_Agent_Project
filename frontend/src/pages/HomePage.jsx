@@ -79,7 +79,8 @@ export default function HomePage() {
           <FarmingAdvice weather={weather} />
         </div>
 
-        <nav aria-label="More · और" className="grid grid-cols-4 gap-2 [grid-area:links]">
+        {/* Shortcuts for a phone; on a wide screen the sidebar has them all. */}
+        <nav aria-label="More · और" className="grid grid-cols-4 gap-2 [grid-area:links] lg:hidden">
           {SHORTCUTS.map((item, index) => (
             <Link
               key={item.to}
