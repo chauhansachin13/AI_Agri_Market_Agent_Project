@@ -40,7 +40,7 @@ export function SnackbarProvider({ children }) {
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-50 flex justify-center lg:bottom-6 lg:left-[16.5rem] lg:right-auto lg:justify-start"
+        className="pointer-events-none fixed inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-50 flex justify-center lg:bottom-6 lg:left-[6.5rem] lg:right-auto lg:justify-start xl:left-[16.5rem]"
       >
         {note && (
           <p

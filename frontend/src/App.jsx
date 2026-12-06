@@ -117,11 +117,11 @@ export default function App() {
   const { pathname } = useLocation();
   return (
     <>
-      {/* On a wide screen the pages sit beside a fixed sidebar. */}
+      {/* On a wide screen the pages sit beside a fixed rail or drawer. */}
       <Sidebar />
       {/* On phones the floating bottom bar would cover the last few lines,
           so every page ends above it. */}
-      <div className="flex min-h-screen flex-col pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pl-60">
+      <div className="flex min-h-screen flex-col pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pl-20 xl:pl-60">
         <Navbar />
         <TopBar />
         <main className="flex-1">

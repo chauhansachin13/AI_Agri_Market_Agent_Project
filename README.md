@@ -243,9 +243,12 @@ Plus things the report does not mention but a farmer needs:
   good price responses, and marks cached figures with `X-From-Cache` so the UI
   can say the number may be stale. Installable to an Android home screen.
 - **Phone and desktop.** A phone gets a bottom bar and one-hand sheets. A
-  screen 1024px or wider gets a sidebar with every page, an ask box in the top
-  bar of every page (press `/` to type in it), a full-height chat with the
-  reasoning beside it, and the price board as a table that sorts by any column.
+  laptop (1024px and wider) gets a navigation rail, a wide screen (1280px and
+  wider) a drawer with the full page names. Both have an ask box in the top
+  bar of every page (press `/` to type in it; it offers the questions asked
+  before), the answer language beside it, a full-height chat with the
+  reasoning next to it, and the price board as a table that sorts by any
+  column, finds a mandi by name and keeps its headings in view.
 
 ### How personalisation stays private
 
@@ -437,7 +440,7 @@ The suites run fully offline — no API keys, no database, no network.
 ```bash
 cd ai-service && .venv/bin/python -m pytest tests/ -q   # 696 tests
 cd backend    && npm test                               # 147 tests
-cd frontend   && npm test                               # 113 tests
+cd frontend   && npm test                               # 116 tests
 ```
 
 ### What the accuracy harness measures

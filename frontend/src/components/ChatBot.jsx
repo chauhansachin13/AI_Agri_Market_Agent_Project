@@ -221,7 +221,7 @@ function AgentBubble({ response, language, onSpeak, onAsk, interactive, pending,
   }));
 
   return (
-    <div className="surface min-w-0 max-w-[92%] rounded-bl-md p-4 sm:max-w-[85%]">
+    <div className="surface min-w-0 max-w-[92%] rounded-bl-md p-4 sm:max-w-[85%] lg:max-w-[46rem]">
       {/* The typed parts describe the answer in its own language; a
           translation shown instead is plain text. */}
       {response.answer_parts?.length > 0 && shown === response.answer_language ? (
@@ -380,7 +380,7 @@ export default function ChatBot() {
           if (message.role === 'farmer') {
             return (
               <div key={index} className="flex animate-slide-in-right justify-end">
-                <p className="max-w-[80%] break-words rounded-2xl rounded-br-md bg-navy-700 px-4 py-2.5 text-sm text-white dark:bg-navy-600">
+                <p className="max-w-[80%] break-words rounded-2xl rounded-br-md bg-navy-700 px-4 py-2.5 text-sm text-white dark:bg-navy-600 lg:max-w-prose">
                   {message.text}
                 </p>
               </div>

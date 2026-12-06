@@ -9,7 +9,7 @@ import { AuthProvider } from '../context/AuthContext.jsx';
 import { setTheme } from '../hooks/useTheme.js';
 import * as api from '../services/api.js';
 
-const { ask } = vi.hoisted(() => ({ ask: vi.fn() }));
+const { ask, chat } = vi.hoisted(() => ({ ask: vi.fn(), chat: { messages: [] } }));
 
 vi.mock('../services/api.js', () => ({
   tokenStore: { get: vi.fn(() => null), set: vi.fn() },
@@ -19,7 +19,7 @@ vi.mock('../services/api.js', () => ({
 
 // The top bar only hands the question on; the chat itself is tested elsewhere.
 vi.mock('../context/QueryContext.jsx', () => ({
-  useQuery: () => ({ ask }),
+  useQuery: () => ({ ask, messages: chat.messages }),
 }));
 
 const today = new Date().toISOString().slice(0, 10);
@@ -65,6 +65,7 @@ function renderShell(path, element) {
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  chat.messages = [];
   api.tokenStore.get.mockReturnValue(null);
 });
 
@@ -112,6 +113,26 @@ describe('the price table on a wide screen', () => {
     fireEvent.click(
       within(screen.getByRole('columnheader', { name: /Min/ })).getByRole('button'),
     );
+    expect(markets()).toEqual(['Patna City', 'Danapur', 'Kahalgaon']);
+  });
+
+  it('finds a mandi by its name or district, keeping its price rank', () => {
+    renderTable();
+    const box = screen.getByLabelText(/Find a mandi/);
+
+    fireEvent.change(box, { target: { value: 'kahal' } });
+    expect(markets()).toEqual(['Kahalgaon']);
+    expect(ranks()).toEqual(['3']);
+    expect(screen.getByText(/1 of 3 mandis/)).toBeInTheDocument();
+
+    fireEvent.change(box, { target: { value: 'patna' } });
+    expect(markets()).toEqual(['Patna City', 'Danapur']);
+
+    fireEvent.change(box, { target: { value: 'xyz' } });
+    expect(screen.queryAllByTestId('mandi-table-row')).toHaveLength(0);
+    expect(screen.getByText(/No mandi called “xyz” here/)).toBeInTheDocument();
+
+    fireEvent.change(box, { target: { value: '' } });
     expect(markets()).toEqual(['Patna City', 'Danapur', 'Kahalgaon']);
   });
 
@@ -196,6 +217,33 @@ describe('the top bar on a wide screen', () => {
     expect(screen.queryByRole('search')).not.toBeInTheDocument();
   });
 
+  it('offers earlier questions first, then questions worth trying', async () => {
+    chat.messages = [
+      { role: 'farmer', text: 'onion price in Nashik' },
+      { role: 'agent', response: {} },
+      { role: 'farmer', text: 'wheat MSP' },
+      { role: 'farmer', text: 'onion price in Nashik' },
+    ];
+    renderShell('/dashboard', <TopBar />);
+    const box = await screen.findByLabelText(/Ask anything/);
+    expect(box).toHaveAttribute('list', 'ask-ideas');
+
+    const offered = [...document.querySelectorAll('#ask-ideas option')].map((option) => option.value);
+    expect(offered.slice(0, 2)).toEqual(['onion price in Nashik', 'wheat MSP']);
+    expect(offered.length).toBeGreaterThan(2);
+    expect(new Set(offered).size).toBe(offered.length);
+  });
+
+  it('answers in the language chosen beside the box', async () => {
+    renderShell('/dashboard', <TopBar />);
+    fireEvent.change(await screen.findByLabelText('Answer language'), { target: { value: 'mr' } });
+    fireEvent.change(screen.getByLabelText(/Ask anything/), {
+      target: { value: 'कांद्याचा भाव' },
+    });
+    fireEvent.submit(screen.getByRole('search'));
+    expect(ask).toHaveBeenCalledWith('कांद्याचा भाव', { languageOverride: 'mr' });
+  });
+
   it('sends nothing for an empty question', async () => {
     renderShell('/market', <TopBar />);
     await screen.findByLabelText(/Ask anything/);
@@ -236,7 +284,11 @@ describe('the sidebar on a wide screen', () => {
     const open = within(nav).getByRole('link', { name: /Mandi prices/ });
     expect(open).toHaveAttribute('aria-current', 'page');
     expect(open).toHaveTextContent('मंडी भाव');
+    // On the rail only "Prices" fits under the icon; the full name is a hover hint.
+    expect(open).toHaveTextContent('Prices');
+    expect(open).toHaveAttribute('title', 'Mandi prices · मंडी भाव');
     expect(within(nav).getByRole('link', { name: /^Home/ })).not.toHaveAttribute('aria-current');
+    expect(screen.queryByLabelText('Answer language')).not.toBeInTheDocument();
   });
 
   it('switches between light and dark', async () => {
