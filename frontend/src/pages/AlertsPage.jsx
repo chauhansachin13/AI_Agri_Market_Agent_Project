@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 import Icon from '../components/Icon.jsx';
 import PageHeader from '../components/PageHeader.jsx';
@@ -30,9 +31,11 @@ export default function AlertsPage() {
   const { isAuthenticated, user } = useAuth();
   const catalog = useCatalog();
   const { show } = useSnackbar();
+  // "Alert" on the price board arrives here with that crop already chosen.
+  const [searchParams] = useSearchParams();
   const [alerts, setAlerts] = useState([]);
   const [form, setForm] = useState({
-    crop: 'Wheat',
+    crop: searchParams.get('crop') || 'Wheat',
     targetPrice: '',
     direction: 'above',
   });

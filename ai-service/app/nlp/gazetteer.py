@@ -912,6 +912,16 @@ PINCODE_STATES: dict[str, str] = {
 }
 
 # Three-digit prefixes whose state differs from their two-digit circle.
+# A three-digit region can span two revenue districts: 413 is Solapur, but
+# 4135xx post offices are Latur's and Dharashiv's. The six-digit codes that
+# the region alone would misplace, with the district they belong to.
+PINCODE_EXACT_DISTRICTS: dict[str, str] = {
+    "413512": "Latur",      # Latur head office
+    "413517": "Latur",      # Udgir
+    "413531": "Latur",      # Ausa
+    "413501": "Dharashiv",  # Osmanabad head office
+}
+
 PINCODE_STATE_OVERRIDES: dict[str, str] = {
     "246": "Uttarakhand", "248": "Uttarakhand", "249": "Uttarakhand", "263": "Uttarakhand",
     "403": "Goa", "737": "Sikkim", "790": "Arunachal Pradesh",

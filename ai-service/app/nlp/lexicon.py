@@ -283,8 +283,9 @@ LANGUAGE_SCRIPT: dict[str, str] = {
 }
 
 
-def _pincode_place(prefix: str) -> tuple[str, str] | None:
-    district = _gaz.PINCODE_DISTRICTS.get(prefix)
+def _pincode_place(code: str, district: str | None = None) -> tuple[str, str] | None:
+    prefix = code[:3]
+    district = district or _gaz.PINCODE_DISTRICTS.get(prefix)
     state = _gaz.PINCODE_STATE_OVERRIDES.get(prefix) or _gaz.PINCODE_STATES.get(prefix[:2])
     if district and state and district in STATE_DISTRICTS.get(state, ()):
         return state, district
@@ -297,6 +298,13 @@ PINCODE_PREFIXES: dict[str, tuple[str, str]] = {
     prefix: place
     for prefix in _gaz.PINCODE_DISTRICTS
     if (place := _pincode_place(prefix)) is not None
+}
+
+# Six-digit codes whose three-digit region would name the wrong district.
+PINCODE_EXACT: dict[str, tuple[str, str]] = {
+    code: place
+    for code, district in _gaz.PINCODE_EXACT_DISTRICTS.items()
+    if (place := _pincode_place(code, district)) is not None
 }
 
 

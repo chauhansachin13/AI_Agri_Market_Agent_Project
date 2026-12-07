@@ -269,10 +269,12 @@ What the pass changed, each a class of question rather than one sentence:
 After the second run both sets were fixed against, so they are development
 data now: 123/125 and 85/85. The two NLP misses left are labels a reader
 could dispute (a Bhojpuri buyer question with no buyer word, and a Motihari
-question in Hindi-shaped Bhojpuri). Not fixed and still open: a PIN code
-inside a three-digit region shared by two districts (413512 is Latur, read as
-Solapur), and eggs, which are in Agmarknet but are not a crop. The next
-unseen figure needs another fresh set, ideally written by someone else.
+question in Hindi-shaped Bhojpuri). The PIN code inside a three-digit region
+shared by two districts (413512 is Latur; the region, 413, is Solapur's) is
+fixed since with a short table of exact six-digit codes for such regions
+(`gazetteer.PINCODE_EXACT_DISTRICTS`). Still open: eggs, which are in
+Agmarknet but are not a crop. The next unseen figure needs another fresh set,
+ideally written by someone else.
 
 ### Forecasting
 

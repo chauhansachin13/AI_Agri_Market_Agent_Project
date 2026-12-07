@@ -25,7 +25,13 @@ from functools import lru_cache
 from ..config import get_settings
 from ..schemas import GeoPoint, LocationContext
 from . import gazetteer
-from .lexicon import DISTRICT_CENTROIDS, PINCODE_PREFIXES, STATE_DISTRICTS, pincode_state
+from .lexicon import (
+    DISTRICT_CENTROIDS,
+    PINCODE_EXACT,
+    PINCODE_PREFIXES,
+    STATE_DISTRICTS,
+    pincode_state,
+)
 from .textnorm import Match, mask, normalise
 from .vocab import PlaceRef, crop_matcher, place_matcher
 
@@ -237,7 +243,8 @@ def from_pincode(pincode: str | None) -> LocationContext | None:
     if not match:
         return None
     code = match.group(1)
-    region = PINCODE_PREFIXES.get(code[:3])
+    # The exact code first: a few sit in a region shared by two districts.
+    region = PINCODE_EXACT.get(code) or PINCODE_PREFIXES.get(code[:3])
     if region is not None:
         state, district = region
         return LocationContext(

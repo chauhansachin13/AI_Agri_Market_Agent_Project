@@ -9,6 +9,7 @@ import { SPEECH_TAGS, suggestionsFor } from '../data/questions.js';
 import { stagger } from '../motion/stagger.js';
 import ConfidenceBar from './ConfidenceBar.jsx';
 import Icon from './Icon.jsx';
+import ShareButton from './ShareButton.jsx';
 
 // The few words the chat itself says, in the language of the answer beside
 // them. Bhojpuri and Maithili fall back to Hindi, as the answers' own
@@ -25,6 +26,7 @@ const WORDS = {
     bn: 'আমার অবস্থান নিন', ta: 'என் இருப்பிடத்தைப் பயன்படுத்து',
   },
   listen: { en: 'Listen', hi: 'सुनें', mr: 'ऐका', bn: 'শুনুন', ta: 'கேளுங்கள்' },
+  share: { en: 'Share', hi: 'साझा करें', mr: 'शेअर करा', bn: 'শেয়ার করুন', ta: 'பகிர்' },
   about: { en: 'Talking about', hi: 'बात हो रही है', mr: 'विषय', bn: 'বিষয়', ta: 'பேசுவது' },
   forget: {
     en: 'Start a new topic', hi: 'नया विषय शुरू करें', mr: 'नवा विषय', bn: 'নতুন বিষয়',
@@ -284,6 +286,13 @@ function AgentBubble({ response, language, onSpeak, onAsk, interactive, pending,
         >
           <Icon name="speaker" className="h-4 w-4" /> {word('listen', shown)}
         </button>
+        <ShareButton
+          text={`${answer}\n\n— Agri Market AI`}
+          title="Agri Market AI"
+          label={word('share', shown)}
+          hi={null}
+          className="flex items-center gap-1.5 rounded-full bg-soil-100 px-3 py-1.5 text-xs font-semibold text-navy-800 hover:bg-soil-200 dark:bg-white/[0.06] dark:text-navy-100"
+        />
       </footer>
     </div>
   );

@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
+import AskChips from '../components/AskChips.jsx';
 import ErrorNote from '../components/ErrorNote.jsx';
 import Icon from '../components/Icon.jsx';
 import { TREND_MARK, freshness } from '../components/MandiCard.jsx';
 import MandiRow from '../components/MandiRow.jsx';
 import MandiTable from '../components/MandiTable.jsx';
 import PageHeader from '../components/PageHeader.jsx';
+import ShareButton from '../components/ShareButton.jsx';
 import { CropSelect, DistrictSelect, StateSelect } from '../components/Pickers.jsx';
 import useCatalog from '../hooks/useCatalog.js';
 import * as api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { priceBoardText } from '../services/share.js';
 
 /**
  * The price board: choose a crop and a place, and every mandi that reported
@@ -79,6 +82,8 @@ export default function Dashboard() {
   const age = freshness(newest);
   const firstLoad = status === 'loading' && sorted.length === 0;
 
+  const cropHi = catalog?.crops?.find((item) => item.commodity === crop)?.labels?.hi || crop;
+
   return (
     <div className="container-page py-4 lg:py-8">
       <PageHeader title="Mandi prices" hi="आसपास की मंडियों के ताज़ा भाव" />
@@ -139,19 +144,47 @@ export default function Dashboard() {
                 संदर्भ डेटा
               </span>
             )}
-            <button
-              type="button"
-              onClick={load}
-              disabled={status === 'loading'}
-              aria-label="Refresh prices · भाव फिर से लाएँ"
-              title="Refresh prices · भाव फिर से लाएँ"
-              className="ml-auto flex h-10 w-10 items-center justify-center rounded-full text-navy-700 transition-colors hover:bg-soil-200/70 disabled:opacity-60 dark:text-navy-200 dark:hover:bg-white/10"
-            >
-              <Icon
-                name="refresh"
-                className={`h-5 w-5 ${status === 'loading' ? 'animate-spin' : ''}`}
-              />
-            </button>
+            <div className="ml-auto flex items-center gap-1 print:hidden">
+              <Link
+                to={`/alerts?crop=${encodeURIComponent(crop)}`}
+                title="Tell me when the price reaches a figure · भाव पहुँचे तो बताएँ"
+                className="btn-ghost min-h-[2.25rem] shrink-0 whitespace-nowrap px-3 py-1.5 text-xs"
+              >
+                <Icon name="bell" className="h-4 w-4" />
+                Alert · <span lang="hi">अलर्ट</span>
+              </Link>
+              {sorted.length > 0 && (
+                <ShareButton
+                  title={`${crop} mandi prices`}
+                  text={priceBoardText({ crop, cropHi, state, district, records: sorted, live })}
+                  className="btn-ghost min-h-[2.25rem] shrink-0 whitespace-nowrap px-3 py-1.5 text-xs"
+                />
+              )}
+              {sorted.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  title="Print this list · यह सूची प्रिंट करें"
+                  className="btn-ghost hidden min-h-[2.25rem] shrink-0 px-3 py-1.5 text-xs lg:inline-flex"
+                >
+                  <Icon name="print" className="h-4 w-4" />
+                  Print
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={load}
+                disabled={status === 'loading'}
+                aria-label="Refresh prices · भाव फिर से लाएँ"
+                title="Refresh prices · भाव फिर से लाएँ"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-navy-700 transition-colors hover:bg-soil-200/70 disabled:opacity-60 dark:text-navy-200 dark:hover:bg-white/10"
+              >
+                <Icon
+                  name="refresh"
+                  className={`h-5 w-5 ${status === 'loading' ? 'animate-spin' : ''}`}
+                />
+              </button>
+            </div>
           </div>
 
           {status === 'error' && (
@@ -197,7 +230,7 @@ export default function Dashboard() {
             <>
               {/* A list on a phone, a sortable table on a wide screen. */}
               <ul
-                className={`surface divide-y overflow-hidden transition-opacity lg:hidden ${
+                className={`surface divide-y overflow-hidden transition-opacity lg:hidden print:hidden ${
                   status === 'loading' ? 'opacity-60' : ''
                 }`}
                 aria-busy={status === 'loading'}
@@ -212,7 +245,7 @@ export default function Dashboard() {
                 ))}
               </ul>
               <div
-                className={`hidden transition-opacity lg:block ${status === 'loading' ? 'opacity-60' : ''}`}
+                className={`hidden transition-opacity lg:block print:block ${status === 'loading' ? 'opacity-60' : ''}`}
                 aria-busy={status === 'loading'}
               >
                 <MandiTable records={sorted} />
@@ -221,6 +254,8 @@ export default function Dashboard() {
                 {sorted.length} mandis · ₹ per quintal · प्रति क्विंटल
                 {age ? ` · ${age.en} · ${age.hi}` : ''}
               </p>
+
+              <AskChips crop={crop} cropHi={cropHi} place={district || state} className="mt-5" />
             </>
           )}
         </section>

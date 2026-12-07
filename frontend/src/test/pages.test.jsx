@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import MandiRow from '../components/MandiRow.jsx';
 import { AuthProvider } from '../context/AuthContext.jsx';
+import { QueryProvider } from '../context/QueryContext.jsx';
 import { resetCatalogCache } from '../hooks/useCatalog.js';
 import AlertsPage from '../pages/AlertsPage.jsx';
 import Dashboard from '../pages/Dashboard.jsx';
@@ -55,9 +56,12 @@ function renderAt(path, element) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <AuthProvider>
-        <Routes>
-          <Route path={path.split('?')[0]} element={element} />
-        </Routes>
+        {/* The pages offer questions to the assistant, so they live in its context. */}
+        <QueryProvider>
+          <Routes>
+            <Route path={path.split('?')[0]} element={element} />
+          </Routes>
+        </QueryProvider>
       </AuthProvider>
     </MemoryRouter>,
   );

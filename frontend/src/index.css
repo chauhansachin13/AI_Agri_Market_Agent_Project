@@ -334,3 +334,30 @@ html.theme-fade * {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Printing a price list or a trend: the page alone, with none of the bars,
+   every row on paper, nothing cut in half. */
+@media print {
+  #root > aside,
+  #root > div > header,
+  #root > div > footer,
+  #root > div > nav,
+  [role='status'] {
+    display: none !important;
+  }
+  #root > div {
+    padding: 0 !important;
+  }
+  body {
+    background: white !important;
+    color: black !important;
+  }
+  .surface {
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+}

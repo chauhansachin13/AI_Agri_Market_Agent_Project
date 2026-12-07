@@ -1,19 +1,22 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import AnimatedNumber from '../components/AnimatedNumber.jsx';
+import AskChips from '../components/AskChips.jsx';
 import ConfidenceBar from '../components/ConfidenceBar.jsx';
 import ErrorNote from '../components/ErrorNote.jsx';
 import ForecastChart from '../components/ForecastChart.jsx';
 import Icon from '../components/Icon.jsx';
 import { TREND_MARK } from '../components/MandiCard.jsx';
 import PageHeader from '../components/PageHeader.jsx';
+import ShareButton from '../components/ShareButton.jsx';
 import { CropSelect, DistrictSelect, StateSelect } from '../components/Pickers.jsx';
 import TrendChart from '../components/TrendChart.jsx';
 import WeatherCard from '../components/WeatherCard.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import useCatalog from '../hooks/useCatalog.js';
 import * as api from '../services/api.js';
+import { trendText } from '../services/share.js';
 
 const WINDOWS = [
   { days: 30, en: '1 month', hi: '1 महीना' },
@@ -146,7 +149,10 @@ export default function PricePage() {
   const latest = useRef(0);
 
   // The trend is read per district: with none chosen yet, take the state's first.
-  const districts = catalog.states.find((entry) => entry.name === state)?.districts || [];
+  const districts = useMemo(
+    () => catalog.states.find((entry) => entry.name === state)?.districts || [],
+    [catalog, state],
+  );
   useEffect(() => {
     if (!district && districts[0]) setDistrict(districts[0]);
   }, [district, districts]);
@@ -263,6 +269,32 @@ export default function PricePage() {
               trend={trend}
               forecast={forecast}
             />
+          )}
+
+          {series.length > 0 && (
+            <div className="flex flex-wrap gap-2 print:hidden">
+              <ShareButton
+                title={`${name} price trend`}
+                text={trendText({
+                  crop: name,
+                  cropHi: entry?.labels?.hi,
+                  place,
+                  latest: series[series.length - 1],
+                  direction: TREND_MARK[trend?.direction]?.en,
+                  ahead: forecast?.points?.length
+                    ? forecast.points[forecast.points.length - 1].value
+                    : null,
+                  days: forecast?.points?.length
+                    ? (forecast.points[forecast.points.length - 1].horizon ?? forecast.horizon_days)
+                    : null,
+                })}
+                className="btn-ghost min-h-[2.25rem] px-3 py-1.5 text-xs"
+              />
+            </div>
+          )}
+
+          {series.length > 0 && (
+            <AskChips crop={crop} cropHi={entry?.labels?.hi} place={place} limit={3} />
           )}
         </div>
 

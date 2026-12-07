@@ -19,7 +19,9 @@ export default function Sheet({ title, onClose, children, testId }) {
   // instead would rerun the effect on every keystroke in the sheet and pull
   // focus out of the field being typed in.
   const close = useRef(onClose);
-  close.current = onClose;
+  useEffect(() => {
+    close.current = onClose;
+  });
   const [closing, setClosing] = useState(false);
   const closingRef = useRef(false);
   const drag = useRef(null);

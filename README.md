@@ -249,6 +249,11 @@ Plus things the report does not mention but a farmer needs:
   before), the answer language beside it, a full-height chat with the
   reasoning next to it, and the price board as a table that sorts by any
   column, finds a mandi by name and keeps its headings in view.
+- **Share, print, alert.** Any price board, trend or answer goes out as a
+  short message through the phone's share sheet (WhatsApp included) or the
+  clipboard; a price board prints clean; "Alert" on the board opens a price
+  alert for that crop; and the questions people ask next about a price are
+  one tap away under it.
 
 ### How personalisation stays private
 
@@ -438,9 +443,9 @@ cd ai-service && .venv/bin/python -m eval.run_eval     # accuracy report
 The suites run fully offline — no API keys, no database, no network.
 
 ```bash
-cd ai-service && .venv/bin/python -m pytest tests/ -q   # 696 tests
+cd ai-service && .venv/bin/python -m pytest tests/ -q   # 697 tests
 cd backend    && npm test                               # 147 tests
-cd frontend   && npm test                               # 116 tests
+cd frontend   && npm test                               # 126 tests
 ```
 
 ### What the accuracy harness measures

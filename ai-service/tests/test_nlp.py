@@ -279,3 +279,17 @@ def test_extracts_crop_from_plural_forms(text, expected):
     """Farmers write plurals; the lexicon stores singulars."""
     crop, _ = extract_crop(text)
     assert crop == expected
+
+
+def test_pincode_in_a_region_shared_by_two_districts_names_the_right_one():
+    # 413 is Solapur's sorting region, but 413512 is Latur's head office.
+    latur = from_pincode("413512")
+    assert (latur.state, latur.district) == ("Maharashtra", "Latur")
+    assert latur.confidence >= 0.9
+    solapur = from_pincode("413001")
+    assert (solapur.state, solapur.district) == ("Maharashtra", "Solapur")
+    # And in a question, as a farmer would type it (the full resolution
+    # order reads the PIN; from_text alone looks only for place names).
+    from app.nlp.location import resolve
+
+    assert resolve("413512 में प्याज का भाव").district == "Latur"

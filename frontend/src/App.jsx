@@ -117,6 +117,13 @@ export default function App() {
   const { pathname } = useLocation();
   return (
     <>
+      {/* The first Tab press on any page offers to skip the bars. */}
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-navy-800 focus:shadow-lift"
+      >
+        Skip to content · <span lang="hi">सीधे पन्ने पर जाएँ</span>
+      </a>
       {/* On a wide screen the pages sit beside a fixed rail or drawer. */}
       <Sidebar />
       {/* On phones the floating bottom bar would cover the last few lines,
@@ -124,7 +131,7 @@ export default function App() {
       <div className="flex min-h-screen flex-col pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pl-20 xl:pl-60">
         <Navbar />
         <TopBar />
-        <main className="flex-1">
+        <main id="main" tabIndex={-1} className="flex-1 outline-none">
           <RouteErrorBoundary>
             <Suspense fallback={<PageFallback />}>
               {/* Each page rises in a few pixels as it opens: transform and
