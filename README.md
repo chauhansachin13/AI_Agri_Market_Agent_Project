@@ -51,7 +51,7 @@ with how it was measured. See [docs/ACCURACY.md](docs/ACCURACY.md).
 
 **It answers the question that was asked.** "What is the MSP of wheat?",
 "when is onion cheapest?", "how do I store potatoes?" and "will it rain in
-Pune this week?" each get the fact — from a knowledge base of 116 cards
+Pune this week?" each get the fact — from a knowledge base of 151 cards
 written in all seven languages, or a live Open-Meteo forecast — instead of a
 mandi rate nobody asked for. A question with no crop gets crop buttons, not a
 guess; every answer lists its sources, marked official or estimate, and offers
@@ -85,13 +85,13 @@ Three tiers, communicating over REST.
                             │ REST
 ┌───────────────────────────▼─────────────────────────────────┐
 │  Intelligence — Python + FastAPI                            │
-│  ReAct orchestrator · 10 agents · 5 tools · FAISS RAG       │
+│  ReAct orchestrator · 13 agents · 7 tools · FAISS RAG       │
 └───────────────────────────┬─────────────────────────────────┘
                             │
               Agmarknet API · eNAM · Tavily · Gemini 2.5 Flash
 ```
 
-### The ten agents
+### The orchestrator and thirteen agents
 
 | Agent | Responsibility |
 |---|---|
@@ -103,14 +103,12 @@ Three tiers, communicating over REST.
 | **Internet Search** | Pulls current trends, demand signals and farm news via Tavily |
 | **Historical Context** | FAISS similarity search over indexed price history |
 | **Price Prediction** | EMA-7/14/30 trend classification with volatility-aware confidence |
-| **Reasoning** | Synthesises all evidence into a structured analysis |
-| **Sell Decision** | Weighs trend, range position and cross-mandi spread into SELL/WAIT |
-| **Fact-Check** | Verifies each claim against government data; suppresses unsupported figures |
-| **Answer Generation** | Produces the bilingual, farmer-friendly answer |
-| **Personalisation** | Shifts the sell threshold for this farmer's storage, risk and track record |
-
 | **Price Forecasting** | Fits a trained model to the price history and projects it forward |
 | **Weather Impact** | Turns the district forecast into an anticipated supply signal |
+| **Reasoning** | Synthesises all evidence into a structured analysis |
+| **Sell Decision** | Weighs trend, range position and cross-mandi spread into SELL/WAIT, with the threshold shifted for this farmer's storage, risk and track record (personalisation) |
+| **Fact-Check** | Verifies each claim against government data; suppresses unsupported figures |
+| **Answer Generation** | Writes the answer in the farmer's language, plus English and Hindi for the response schema |
 
 ### The seven tools
 

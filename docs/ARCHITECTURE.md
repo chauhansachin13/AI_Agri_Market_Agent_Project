@@ -67,7 +67,7 @@ question ─▶ parse (language, crop, place, intent)
          ─▶ hybrid retrieval over the cards ─▶ answer plan ─▶ evidence ─▶ answer parts
 ```
 
-**Knowledge base** (`app/rag/knowledge/`): 116 cards, each data plus a
+**Knowledge base** (`app/rag/knowledge/`): 151 cards, each data plus a
 renderer, written out in all seven languages so a Tamil question can find a
 card without a multilingual embedding model and the answer quotes it without
 translating anything at run time.
@@ -75,7 +75,7 @@ translating anything at run time.
 - 21 **support-price cards**: each row names its marketing season and the
   Cabinet decision it comes from, so an answer says "for the 2026-27 rabi
   season it is Rs 2,585", which stays true after the next revision.
-- 73 **seasonal cards**, one per crop: when it arrives, when it is cheapest
+- 108 **seasonal cards**, one per crop: when it arrives, when it is cheapest
   and dearest, the main producing states, and what moves its price.
 - 22 **guides**: modal price, units, mandi charges, transport cost, storage,
   grading, procurement, eNAM, warehouse-receipt loans, export policy, FPOs,

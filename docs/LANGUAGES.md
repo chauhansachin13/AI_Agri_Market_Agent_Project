@@ -82,7 +82,7 @@ Both traps have regression tests.
 
 ## Crop and place extraction
 
-Crops come from one table (`app/nlp/crops.py`: 73 Agmarknet commodities, each
+Crops come from one table (`app/nlp/crops.py`: 108 Agmarknet commodities, each
 named in all seven languages with its romanised and inflected forms) and places
 from the gazetteer (`app/nlp/gazetteer.py`: 555 districts in every state and
 union territory with mandis, with old names, market towns and 369 PIN
