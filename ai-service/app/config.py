@@ -66,6 +66,12 @@ class Settings:
     enam_base_url: str = "https://enam.gov.in/web/dashboard"
     http_timeout_seconds: float = 10.0
     http_max_retries: int = 3
+    # A portal that refuses or ignores the connection shows it at connect time,
+    # so connecting gets a shorter limit than reading the answer.
+    http_connect_timeout_seconds: float = 3.0
+    # After a live price call fails, the portal is skipped for this long, so a
+    # blocked API delays one answer instead of every answer.
+    agmarknet_pause_seconds: float = 600.0
     agmarknet_record_limit: int = 50
     # Locating a farmer by IP sends the address to a third party: opt-in only.
     ip_geolocation: bool = False
@@ -121,6 +127,8 @@ def get_settings() -> Settings:
         agmarknet_api_key=os.getenv("AGMARKNET_API_KEY") or os.getenv("DATA_GOV_API_KEY") or None,
         http_timeout_seconds=_env_float("HTTP_TIMEOUT_SECONDS", 10.0),
         http_max_retries=_env_int("HTTP_MAX_RETRIES", 3),
+        http_connect_timeout_seconds=_env_float("HTTP_CONNECT_TIMEOUT_SECONDS", 3.0),
+        agmarknet_pause_seconds=_env_float("AGMARKNET_PAUSE_SECONDS", 600.0),
         agmarknet_record_limit=_env_int("AGMARKNET_RECORD_LIMIT", 50),
         ip_geolocation=_env_flag("IP_GEOLOCATION", False),
         rag_top_k=_env_int("RAG_TOP_K", 5),

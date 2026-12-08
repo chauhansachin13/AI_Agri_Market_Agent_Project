@@ -356,6 +356,15 @@ infra/azure/deploy.sh --no-build --keys
 
 It asks for each key without showing it; Enter keeps the current one.
 
+data.gov.in refuses connections from UAE North. On 9 December 2026 every call
+from the AI service was refused or timed out, while the same key answered in
+under a second from India. So the hosted app answers from the bundled
+reference prices, and the daily load fails the same way. A failed call is not
+retried, and live calls then pause for ten minutes (`AGMARKNET_PAUSE_SECONDS`).
+One answer waits a few seconds instead of every answer timing out, and
+`/health` shows `agmarknet_paused` while a pause runs. Live prices on the
+hosted app need the price calls to come from an Indian address.
+
 What an Azure for Students subscription changes:
 
 - It allows five regions. Container Apps runs in four of them, and in neither
@@ -416,6 +425,10 @@ is independent, and the system reports which are active on `/health`:
 | `MONGO_URI` | Persistent accounts, history and listings |
 | `DATABASE_URL` | The PostgreSQL price history: daily loads, real-price trends and forecasts, the weekly retrain ([docs/DATABASE.md](docs/DATABASE.md)) |
 | `WHATSAPP_*` | The WhatsApp channel (see `backend/.env.example`) |
+
+If a live price call fails, it is not retried on a network error, and live
+calls pause for `AGMARKNET_PAUSE_SECONDS` (default 600) while the bundled
+dataset answers, each answer marked as such.
 
 ---
 
@@ -521,7 +534,7 @@ cd ai-service && .venv/bin/python -m eval.run_eval     # accuracy report
 The suites run fully offline — no API keys, no database, no network.
 
 ```bash
-cd ai-service && .venv/bin/python -m pytest tests/ -q   # 731 tests
+cd ai-service && .venv/bin/python -m pytest tests/ -q   # 740 tests
 cd backend    && npm test                               # 153 tests
 cd frontend   && npm test                               # 136 tests
 ```

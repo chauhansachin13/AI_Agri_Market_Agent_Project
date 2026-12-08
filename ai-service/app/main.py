@@ -63,6 +63,7 @@ def health() -> HealthResponse:
         llm_enabled=settings.llm_enabled,
         tavily_enabled=settings.tavily_enabled,
         agmarknet_live=settings.agmarknet_live,
+        agmarknet_paused=settings.agmarknet_live and agmarknet_gov.live_paused(),
         vector_documents=len(get_store()),
         price_store=store_enabled(),
     )

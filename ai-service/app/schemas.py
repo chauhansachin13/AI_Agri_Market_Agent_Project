@@ -325,6 +325,8 @@ class HealthResponse(BaseModel):
     llm_enabled: bool
     tavily_enabled: bool
     agmarknet_live: bool
+    # A live price call failed recently, so the bundled dataset is answering.
+    agmarknet_paused: bool = False
     vector_documents: int
     # DATABASE_URL is set. Whether it is reachable, and what it holds, is
     # GET /data/status: the health probe stays free of database calls.

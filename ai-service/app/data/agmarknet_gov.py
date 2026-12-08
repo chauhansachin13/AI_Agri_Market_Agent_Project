@@ -6,6 +6,11 @@ implements the safety policies the report specifies: commodity/state/district
 filtering, a record limit, a 10-second timeout with exponential-backoff retry,
 and error recovery when the API is unavailable.
 
+A network failure (refused, unreachable, timed out) is not retried, and after
+any failed call the portal is skipped for `AGMARKNET_PAUSE_SECONDS`. That
+matters because data.gov.in refuses connections from some cloud regions: one
+answer then waits a few seconds, not every answer until the gateway gives up.
+
 When no API key is configured — or the portal is down — the module falls back
 to a bundled deterministic dataset.  That keeps the system demonstrable
 offline while never silently passing simulated numbers off as live government
@@ -16,6 +21,7 @@ response was degraded.
 from __future__ import annotations
 
 import logging
+import re
 import time
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -101,6 +107,39 @@ _AGMARKNET_STATE_NAMES: dict[str, str] = {
 _FROM_AGMARKNET_STATE = {feed: ours for ours, feed in _AGMARKNET_STATE_NAMES.items()}
 
 
+# While a pause runs, live calls are skipped and the bundled dataset answers.
+_paused_until = 0.0
+_pause_reason: str | None = None
+
+
+def live_paused() -> bool:
+    """True while live calls are skipped after a failure."""
+    return time.monotonic() < _paused_until
+
+
+def _pause_live(reason: str) -> None:
+    global _paused_until, _pause_reason
+    _paused_until = time.monotonic() + get_settings().agmarknet_pause_seconds
+    _pause_reason = reason
+
+
+def resume_live() -> None:
+    """End a pause now; a successful call and the tests use it."""
+    global _paused_until, _pause_reason
+    _paused_until = 0.0
+    _pause_reason = None
+
+
+# httpx puts the full request URL in some error messages, and the key is a
+# query parameter of that URL.
+_KEY_IN_TEXT = re.compile(r"(api-key=)[^&\s'\"]+")
+
+
+def _safe_error(exc: object) -> str:
+    """The error's text with the API key masked, fit for logs and answers."""
+    return _KEY_IN_TEXT.sub(r"\1***", str(exc))
+
+
 def _request_live(
     commodity: str | None,
     state: str | None,
@@ -124,20 +163,28 @@ def _request_live(
         params["filters[district]"] = district
 
     url = f"{settings.agmarknet_base_url}/{settings.agmarknet_resource_id}"
+    timeout = httpx.Timeout(
+        settings.http_timeout_seconds,
+        connect=min(settings.http_connect_timeout_seconds, settings.http_timeout_seconds),
+    )
     last_error: Exception | None = None
 
     for attempt in range(settings.http_max_retries):
         try:
-            response = httpx.get(url, params=params, timeout=settings.http_timeout_seconds)
+            response = httpx.get(url, params=params, timeout=timeout)
             response.raise_for_status()
             payload = response.json()
             return list(payload.get("records", []))
-        except Exception as exc:  # network, HTTP or decode failure
+        except httpx.TransportError as exc:
+            # Refused, unreachable or timed out: another try a second later
+            # will not get through, and each try holds up the farmer's answer.
+            raise RuntimeError(f"Agmarknet request failed: {_safe_error(exc)}") from None
+        except Exception as exc:  # an HTTP error status or a body that is not JSON
             last_error = exc
             if attempt < settings.http_max_retries - 1:
                 time.sleep(2**attempt)  # 1s, 2s, 4s
 
-    raise RuntimeError(f"Agmarknet request failed: {last_error}")
+    raise RuntimeError(f"Agmarknet request failed: {_safe_error(last_error)}")
 
 
 def fetch_prices(
@@ -149,26 +196,33 @@ def fetch_prices(
     """Fetch current mandi prices, falling back to the bundled dataset."""
     settings = get_settings()
     limit = limit or settings.agmarknet_record_limit
+    error = None if settings.offline_mode else "AGMARKNET_API_KEY not configured"
 
-    if settings.agmarknet_live:
+    if settings.agmarknet_live and live_paused():
+        error = f"Agmarknet skipped after a recent failure ({_pause_reason})"
+    elif settings.agmarknet_live:
         try:
             raw = _request_live(commodity, state, district, limit)
+        except Exception as exc:
+            error = _safe_error(exc)
+            _pause_live(error)
+            logger.warning(
+                "Agmarknet unavailable (%s); using bundled dataset, live calls paused for %.0f s",
+                error,
+                settings.agmarknet_pause_seconds,
+            )
+        else:
+            resume_live()
             records = [r for r in (_normalise(item) for item in raw) if r is not None]
             if records:
                 return FetchResult(records=records, live=True)
             logger.warning("Agmarknet returned no usable records; using bundled dataset")
-        except Exception as exc:
-            logger.warning("Agmarknet unavailable (%s); using bundled dataset", exc)
-            return FetchResult(
-                records=_offline_records(commodity, state, district, limit),
-                live=False,
-                error=str(exc),
-            )
+            error = "Agmarknet returned no records for this crop and place"
 
     return FetchResult(
         records=_offline_records(commodity, state, district, limit),
         live=False,
-        error=None if settings.offline_mode else "AGMARKNET_API_KEY not configured",
+        error=error,
     )
 
 
