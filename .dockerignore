@@ -1,0 +1,17 @@
+# Build context for backend/Dockerfile (the web app image). Keep host-built
+# dependencies out: the image installs its own for Linux, and a macOS
+# node_modules copied over them breaks the frontend build.
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+.git
+.github
+frontend/dist
+ai-service
+docs
+infra
+# Never send local secrets into an image.
+**/.env
+**/.env.*
+!**/.env.example

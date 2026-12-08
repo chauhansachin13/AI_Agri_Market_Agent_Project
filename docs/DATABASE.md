@@ -39,7 +39,8 @@ The tables are created on first use.
 does not query the database, so the health check stays fast.
 
 The jobs are meant to run on a schedule: the load once a day after the feed
-updates, the retrain once a week.
+updates, the retrain once a week. On Azure they run as scheduled Container Apps
+jobs against Azure Database for PostgreSQL (see "Azure" in the README).
 
 ## Tables
 

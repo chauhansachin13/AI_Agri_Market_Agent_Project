@@ -1,0 +1,10 @@
+# Build context for ai-service/Dockerfile. The image needs only the app and
+# its requirements.
+.venv
+**/__pycache__
+.pytest_cache
+data/*.db
+tests
+eval
+.env
+.env.*

@@ -300,6 +300,64 @@ It wires the gateway to the AI service automatically and generates a
 offline against its bundled dataset until you do, and labels every answer
 accordingly.
 
+### Azure (Container Apps + PostgreSQL)
+
+Live at <https://agri-web.salmontree-062a03ef.uaenorth.azurecontainerapps.io>.
+
+[`infra/azure/main.bicep`](infra/azure/main.bicep) describes the whole Azure
+deployment as code, and [`infra/azure/deploy.sh`](infra/azure/deploy.sh) runs
+it. With the Azure CLI signed in (`az login`):
+
+```bash
+infra/azure/deploy.sh
+```
+
+| Piece | On Azure |
+|---|---|
+| Web app and API (the gateway) | Container App `agri-web`, public HTTPS |
+| AI service | Container App `agri-ai`, reachable only from inside the environment |
+| Price history | Azure Database for PostgreSQL flexible server, Burstable B1ms, PostgreSQL 16 |
+| Daily load, 22:00 India time | Container Apps job `agri-daily-load` |
+| Weekly retrain, Sundays 23:00 India time | Container Apps job `agri-weekly-retrain` |
+| Images | Azure Container Registry, pulled with a managed identity: no registry password exists |
+| Logs | Log Analytics, kept 30 days |
+
+Both apps scale to zero when idle. Measured after five and a half idle
+minutes, the first page took 27.8 s and the first question 26.6 s while the
+containers started; the next question took 0.36 s. The gateway waits up to
+38 s for the AI service, so a cold start is not reported as a failure. To keep
+one small replica of each app running instead (no cold start, about $10 a
+month more at list prices):
+
+```bash
+ALWAYS_ON=1 infra/azure/deploy.sh --no-build
+```
+
+`ALWAYS_ON=0` lets them scale to zero again. The script generates the
+database password and the login-token secret on the first run and keeps them
+as Container Apps secrets; nothing secret is printed or committed. To add the
+data.gov.in key (live prices and the daily load) or the Gemini key:
+
+```bash
+infra/azure/deploy.sh --no-build --keys
+```
+
+It asks for each key without showing it; Enter keeps the current one.
+
+What an Azure for Students subscription changes:
+
+- It allows five regions. Container Apps runs in four of them, and in neither
+  Indian one, so everything runs in UAE North.
+- The registry may not build images (ACR Tasks are refused), so the script
+  builds them on your machine for linux/amd64 and pushes them.
+- New Container Apps environments now default to Express mode, which runs no
+  jobs. The template asks for workload-profiles mode.
+
+Cost at UAE North list prices (December 2026): the database about $19 a month
+($14.60 for the server, $4.40 for 32 GB of storage), the registry about $5,
+and the apps and jobs nothing while they stay within Container Apps' free
+monthly allowance.
+
 ### Docker
 
 ```bash
