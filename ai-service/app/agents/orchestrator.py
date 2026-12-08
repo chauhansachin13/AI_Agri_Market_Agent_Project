@@ -181,6 +181,7 @@ class ReActOrchestrator:
             pincode=request.pincode,
             ip_address=request.ip_address,
             coordinates=coordinates,
+            home=request.home,
         )
 
         # Personalisation data is supplied per request and never stored here.

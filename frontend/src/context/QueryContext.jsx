@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 
+import useHomePlace from '../hooks/useHomePlace.js';
 import * as api from '../services/api.js';
 
 const QueryContext = createContext(null);
@@ -34,6 +35,11 @@ export function QueryProvider({ children }) {
   // the last answer left, not the one it was created with.
   const aboutRef = useRef({});
   const sessionId = useRef(newSessionId());
+  // Where the farmer farms, read when a question is sent. The assistant uses
+  // it only when the question names no place.
+  const home = useHomePlace();
+  const homeRef = useRef(home);
+  homeRef.current = home;
 
   const remember = useCallback((value) => {
     aboutRef.current = value;
@@ -54,6 +60,7 @@ export function QueryProvider({ children }) {
       const response = await api.askAgent({
         query: trimmed,
         sessionId: sessionId.current,
+        home: homeRef.current,
         ...(Object.keys(context).length ? { context } : {}),
         ...options,
       });

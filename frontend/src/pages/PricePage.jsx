@@ -13,8 +13,8 @@ import ShareButton from '../components/ShareButton.jsx';
 import { CropSelect, DistrictSelect, StateSelect } from '../components/Pickers.jsx';
 import TrendChart from '../components/TrendChart.jsx';
 import WeatherCard from '../components/WeatherCard.jsx';
-import { useAuth } from '../context/AuthContext.jsx';
 import useCatalog from '../hooks/useCatalog.js';
+import useHomePlace from '../hooks/useHomePlace.js';
 import * as api from '../services/api.js';
 import { trendText } from '../services/share.js';
 
@@ -126,17 +126,16 @@ export function PriceSummary({ name, hi, place, series, trend, forecast }) {
 }
 
 export default function PricePage() {
-  const { user } = useAuth();
+  const home = useHomePlace();
   const catalog = useCatalog();
-  // A mandi tapped on the price board arrives here with its crop and place.
+  // A mandi tapped on the price board arrives here with its crop and place;
+  // otherwise the trend opens on the farmer's own district.
   const [searchParams] = useSearchParams();
-  const startState = searchParams.get('state') || user?.location?.state || 'Bihar';
+  const startState = searchParams.get('state') || home.state;
   const [crop, setCrop] = useState(searchParams.get('crop') || 'Tomato');
   const [state, setState] = useState(startState);
   const [district, setDistrict] = useState(
-    searchParams.get('district') ||
-      user?.location?.district ||
-      (startState === 'Bihar' ? 'Patna' : ''),
+    searchParams.get('district') || (startState === home.state ? home.district || '' : ''),
   );
   const [days, setDays] = useState(45);
   const [series, setSeries] = useState([]);

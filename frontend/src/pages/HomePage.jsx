@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import AskBox from '../components/AskBox.jsx';
@@ -7,13 +6,14 @@ import TodayPrices from '../components/home/TodayPrices.jsx';
 import WeatherHero from '../components/home/WeatherHero.jsx';
 import Icon from '../components/Icon.jsx';
 import useHomePlace from '../hooks/useHomePlace.js';
+import useWeatherHere from '../hooks/useWeatherHere.js';
 import { stagger } from '../motion/stagger.js';
-import * as api from '../services/api.js';
 
 /**
  * The app's home: what a farmer opens it for, in the order they need it.
- * Today's weather where they farm, a box to ask anything, today's prices,
- * what the weather means for the work in hand, and the rest of the app.
+ * Today's weather where they are, a box to ask anything, today's prices
+ * where they farm, what the weather means for the work in hand, and the rest
+ * of the app.
  */
 const SHORTCUTS = [
   { to: '/prices', icon: 'trend', hi: 'भाव का रुझान', en: 'Trends' },
@@ -22,32 +22,9 @@ const SHORTCUTS = [
   { to: '/accuracy', icon: 'target', hi: 'कितना सही?', en: 'Accuracy' },
 ];
 
-function useWeather({ state, district }) {
-  const [weather, setWeather] = useState(null);
-  const [status, setStatus] = useState('loading');
-
-  useEffect(() => {
-    let active = true;
-    setStatus('loading');
-    api
-      .weatherOutlook({ state, district: district || undefined, days: 7 })
-      .then((outlook) => {
-        if (!active) return;
-        setWeather(outlook);
-        setStatus('ready');
-      })
-      .catch(() => active && setStatus('failed'));
-    return () => {
-      active = false;
-    };
-  }, [state, district]);
-
-  return { weather, status };
-}
-
 export default function HomePage() {
   const place = useHomePlace();
-  const { weather, status } = useWeather(place);
+  const { weather, status, here } = useWeatherHere(place);
 
   return (
     <div className="container-page py-4 sm:py-6">
@@ -56,7 +33,7 @@ export default function HomePage() {
       <div className="home-grid">
         {/* The sections arrive in the order a farmer reads them. */}
         <div className="animate-rise-in [grid-area:weather]" style={stagger(0, 70)}>
-          <WeatherHero weather={weather} place={place} status={status} />
+          <WeatherHero weather={weather} place={place} status={status} here={here} />
         </div>
 
         <section
@@ -72,7 +49,7 @@ export default function HomePage() {
         </section>
 
         <div className="animate-rise-in [grid-area:prices]" style={stagger(2, 70)}>
-          <TodayPrices state={place.state} />
+          <TodayPrices state={place.state} district={place.district} />
         </div>
 
         <div className="animate-rise-in [grid-area:advice]" style={stagger(3, 70)}>

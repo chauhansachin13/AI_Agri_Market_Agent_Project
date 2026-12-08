@@ -236,6 +236,18 @@ Plus things the report does not mention but a farmer needs:
 - **A conversation, not one-off questions.** Follow-up buttons ("Sell or
   wait?", "Best month to sell") and typed follow-ups keep the crop and place
   of the answer before; a pill shows what is being carried, and ✕ drops it.
+- **Your own district first.** The app opens on the farmer's district: the one
+  saved on their profile, else one where their language is spoken (Pune for
+  Marathi, Kolkata for Bengali, Chennai for Tamil), else Warangal, Telangana.
+  The price board, the trend, today's prices on the home screen and any
+  question that names no place start there; a place the question names still
+  wins. When the district has no live price for a crop that day, the board
+  shows the state's live prices and says so.
+- **Weather where you are.** The home screen asks the browser for its position
+  and shows the week's weather there, named after the nearest district. If the
+  browser says no or does not answer within 1.5 seconds, it shows the home
+  district's weather. Only a position rounded to about 11 km leaves the
+  browser, and nothing stores it.
 
 - **Price alerts.** A standing watch — "tell me when wheat in Patna reaches
   ₹2,600" — evaluated against the cached feed, so nobody has to check the board
@@ -509,9 +521,9 @@ cd ai-service && .venv/bin/python -m eval.run_eval     # accuracy report
 The suites run fully offline — no API keys, no database, no network.
 
 ```bash
-cd ai-service && .venv/bin/python -m pytest tests/ -q   # 719 tests
-cd backend    && npm test                               # 147 tests
-cd frontend   && npm test                               # 126 tests
+cd ai-service && .venv/bin/python -m pytest tests/ -q   # 731 tests
+cd backend    && npm test                               # 153 tests
+cd frontend   && npm test                               # 136 tests
 ```
 
 ### What the accuracy harness measures

@@ -74,6 +74,31 @@ describe('POST /api/queries', () => {
     assert.equal(forwarded.body.pincode, '800001');
   });
 
+  test('forwards the home place the app sends', async () => {
+    await api('/api/queries', {
+      method: 'POST',
+      body: { query: 'tomato price', home: { state: 'Telangana', district: 'Warangal' } },
+    });
+    const forwarded = stub.calls.find((c) => c.path === '/agent/query');
+    assert.deepEqual(forwarded.body.home, { state: 'Telangana', district: 'Warangal' });
+  });
+
+  test("uses the signed-in farmer's place as home when the app sends none", async () => {
+    const { token } = await registerFarmer();
+    await api('/api/queries', { method: 'POST', body: { query: 'wheat price' }, token });
+    const forwarded = stub.calls.find((c) => c.path === '/agent/query');
+    assert.deepEqual(forwarded.body.home, { state: 'Bihar', district: 'Patna' });
+  });
+
+  test('drops a home place that is not one', async () => {
+    await api('/api/queries', {
+      method: 'POST',
+      body: { query: 'tomato price', home: { state: 42, district: 'Warangal' } },
+    });
+    const forwarded = stub.calls.find((c) => c.path === '/agent/query');
+    assert.equal(forwarded.body.home, null);
+  });
+
   test('an explicit pincode overrides the profile default', async () => {
     const { token } = await registerFarmer();
     await api('/api/queries', {
@@ -203,6 +228,30 @@ describe('GET /api/prices', () => {
     await api('/api/prices/series?crop=Wheat&days=9999');
     const forwarded = stub.calls.find((c) => c.path === '/mandi/series');
     assert.equal(Number(forwarded.query.days), 365);
+  });
+
+  test('asks for the weather of a place', async () => {
+    const { status } = await api('/api/prices/weather?state=Telangana&district=Warangal');
+    assert.equal(status, 200);
+    const forwarded = stub.calls.find((c) => c.path === '/weather/outlook');
+    assert.equal(forwarded.query.state, 'Telangana');
+    assert.equal(forwarded.query.district, 'Warangal');
+    assert.equal(forwarded.query.lat, undefined);
+  });
+
+  test('passes on only a coarse position, and then no place', async () => {
+    await api('/api/prices/weather?lat=17.96812&lon=79.59413&state=Bihar');
+    const forwarded = stub.calls.find((c) => c.path === '/weather/outlook');
+    assert.equal(forwarded.query.lat, '18');
+    assert.equal(forwarded.query.lon, '79.6');
+    assert.equal(forwarded.query.state, undefined);
+  });
+
+  test('ignores a position that is not one', async () => {
+    await api('/api/prices/weather?lat=123&lon=79.6&state=Telangana');
+    const forwarded = stub.calls.find((c) => c.path === '/weather/outlook');
+    assert.equal(forwarded.query.lat, undefined);
+    assert.equal(forwarded.query.state, 'Telangana');
   });
 });
 

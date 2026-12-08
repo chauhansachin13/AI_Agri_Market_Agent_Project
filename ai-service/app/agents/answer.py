@@ -126,8 +126,9 @@ def _use(context: AgentContext, card_id: str) -> None:
 # --------------------------------------------------------------------------- #
 # Template generation
 # --------------------------------------------------------------------------- #
-# How a farmer can have named the district this answer is about.
-_NAMED_BY_FARMER = frozenset({"text", "pincode", "context"})
+# How a farmer can have named the district this answer is about: in the
+# question, by pincode, earlier in the conversation, or as their home place.
+_NAMED_BY_FARMER = frozenset({"text", "pincode", "context", "home"})
 
 
 def _headline(context: AgentContext):

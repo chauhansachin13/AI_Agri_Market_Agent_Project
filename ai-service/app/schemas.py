@@ -49,6 +49,17 @@ class ConversationContext(BaseModel):
     intent: Intent | None = None
 
 
+class HomePlace(BaseModel):
+    """Where the farmer farms, as the client knows it: the saved profile, else
+    the app's default place. Used only when the question, a pincode, GPS and
+    the IP address give no place at all."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    state: str | None = Field(None, max_length=60)
+    district: str | None = Field(None, max_length=60)
+
+
 class QueryRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -62,6 +73,7 @@ class QueryRequest(BaseModel):
     # keeps personalisation local (§6.3).
     profile: FarmerProfileInput | None = None
     context: ConversationContext | None = None
+    home: HomePlace | None = None
 
 
 class PriceRecord(BaseModel):

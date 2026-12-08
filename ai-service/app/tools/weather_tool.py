@@ -11,10 +11,15 @@ def weather_outlook(
     district: str | None = None,
     crop: str | None = None,
     days: int = 7,
+    latitude: float | None = None,
+    longitude: float | None = None,
 ) -> ToolResult:
     """Fetch the weather outlook and its implication for mandi supply."""
     days = max(1, min(int(days), 16))
-    outlook = weather.fetch_outlook(state=state, district=district, crop=crop, days=days)
+    outlook = weather.fetch_outlook(
+        state=state, district=district, crop=crop, days=days,
+        latitude=latitude, longitude=longitude,
+    )
 
     where = district or state or "the region"
     summary = (
@@ -48,5 +53,7 @@ TOOL = Tool(
         "district": "District name",
         "crop": "Crop name, so perishability is taken into account",
         "days": "Forecast window in days (integer, 1-16, default 7)",
+        "latitude": "Forecast for this point instead of the district centre (float)",
+        "longitude": "With latitude (float)",
     },
 )

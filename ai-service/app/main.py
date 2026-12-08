@@ -4,17 +4,19 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from .agents.orchestrator import _forecast_model, _weather_model, get_orchestrator
 from .config import get_settings
 from .data import agmarknet_gov, enam
+from .nlp import location as location_nlp
 from .nlp import pipeline as nlp_pipeline
 from .rag.faiss_store import get_store
 from .schemas import (
     AgentResponse,
     BuyerRecord,
+    GeoPoint,
     HealthResponse,
     NLPResult,
     PriceForecast,
@@ -198,9 +200,24 @@ def weather_outlook(
     district: str | None = None,
     crop: str | None = None,
     days: int = 7,
+    lat: float | None = Query(None, ge=-90, le=90),
+    lon: float | None = Query(None, ge=-180, le=180),
 ) -> WeatherSignal:
-    """Weather outlook and its implication for mandi supply (§6.3)."""
-    result = weather_tool.TOOL(state=state, district=district, crop=crop, days=days)
+    """Weather outlook and its implication for mandi supply (§6.3).
+
+    `lat` and `lon` ask for the weather where the farmer is now. The forecast
+    is for that point, rounded to about a kilometre, and the nearest district
+    names the place; `state` and `district` are then ignored.
+    """
+    latitude = longitude = None
+    if lat is not None and lon is not None:
+        latitude, longitude = round(lat, 2), round(lon, 2)
+        near = location_nlp.from_coordinates(GeoPoint(latitude=latitude, longitude=longitude))
+        state, district = (near.state, near.district) if near else (None, None)
+    result = weather_tool.TOOL(
+        state=state, district=district, crop=crop, days=days,
+        latitude=latitude, longitude=longitude,
+    )
     model = _weather_model(result.data)
     if model is None:
         raise HTTPException(status_code=404, detail="No weather outlook available")

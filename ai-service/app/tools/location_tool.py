@@ -13,14 +13,17 @@ def resolve_location(
     ip_address: str | None = None,
     latitude: float | None = None,
     longitude: float | None = None,
+    home_state: str | None = None,
+    home_district: str | None = None,
 ) -> ToolResult:
-    """Resolve location through the text -> pincode -> IP -> GPS hierarchy."""
+    """Resolve location through the text -> pincode -> GPS -> IP -> home hierarchy."""
     coordinates = None
     if latitude is not None and longitude is not None:
         coordinates = GeoPoint(latitude=latitude, longitude=longitude)
 
     context = location_nlp.resolve(
-        text, pincode=pincode, ip_address=ip_address, coordinates=coordinates
+        text, pincode=pincode, ip_address=ip_address, coordinates=coordinates,
+        home=(home_state, home_district) if home_state else None,
     )
 
     if context.state is None and context.district is None:
@@ -66,5 +69,7 @@ TOOL = Tool(
         "ip_address": "Client IP address",
         "latitude": "GPS latitude (float)",
         "longitude": "GPS longitude (float)",
+        "home_state": "The farmer's home state, used only when nothing else gives a place",
+        "home_district": "The farmer's home district, with home_state",
     },
 )

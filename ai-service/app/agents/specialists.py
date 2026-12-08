@@ -35,6 +35,7 @@ from ..schemas import (
     BuyerRecord,
     FactCheckClaim,
     GeoPoint,
+    HomePlace,
     LocationContext,
     NLPResult,
     Prediction,
@@ -159,7 +160,8 @@ class IntentDetectionAgent:
 # 2. Location Resolution Agent
 # --------------------------------------------------------------------------- #
 class LocationResolutionAgent:
-    """Resolve location via text, pincode, IP or GPS, then map to nearby mandis."""
+    """Resolve location via text, pincode, GPS, IP or the farmer's home place,
+    then map it to nearby mandis."""
 
     name = "Location Resolution"
 
@@ -169,6 +171,7 @@ class LocationResolutionAgent:
         pincode: str | None = None,
         ip_address: str | None = None,
         coordinates: GeoPoint | None = None,
+        home: HomePlace | None = None,
     ) -> AgentContext:
         result: ToolResult = location_tool.TOOL(
             text=context.query,
@@ -176,6 +179,8 @@ class LocationResolutionAgent:
             ip_address=ip_address,
             latitude=coordinates.latitude if coordinates else None,
             longitude=coordinates.longitude if coordinates else None,
+            home_state=home.state if home else None,
+            home_district=home.district if home else None,
         )
 
         if result.ok:

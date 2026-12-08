@@ -11,26 +11,32 @@ import PageHeader from '../components/PageHeader.jsx';
 import ShareButton from '../components/ShareButton.jsx';
 import { CropSelect, DistrictSelect, StateSelect } from '../components/Pickers.jsx';
 import useCatalog from '../hooks/useCatalog.js';
+import useHomePlace from '../hooks/useHomePlace.js';
 import * as api from '../services/api.js';
-import { useAuth } from '../context/AuthContext.jsx';
+import { placeHi } from '../data/placeNames.js';
 import { priceBoardText } from '../services/share.js';
+
+const isLive = (record) => record.source === 'agmarknet';
 
 /**
  * The price board: choose a crop and a place, and every mandi that reported
  * it is listed, highest price first. Changing a choice reloads the list, so
- * there is no button to find.
+ * there is no button to find. It opens on the farmer's own district.
  */
 export default function Dashboard() {
-  const { user } = useAuth();
+  const home = useHomePlace();
   const catalog = useCatalog();
   // A crop tapped on the home screen arrives here already chosen.
   const [searchParams] = useSearchParams();
+  const startState = searchParams.get('state') || home.state;
   const [crop, setCrop] = useState(searchParams.get('crop') || 'Tomato');
-  const [state, setState] = useState(searchParams.get('state') || user?.location?.state || 'Bihar');
+  const [state, setState] = useState(startState);
   const [district, setDistrict] = useState(
-    searchParams.get('district') ?? (user?.location?.district || ''),
+    searchParams.get('district') ?? (startState === home.state ? home.district || '' : ''),
   );
   const [records, setRecords] = useState([]);
+  // True when the district had no live price, so the whole state is shown.
+  const [widened, setWidened] = useState(false);
   const [trend, setTrend] = useState(null);
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState(null);
@@ -57,7 +63,24 @@ export default function Dashboard() {
       if (request !== latest.current) return;
       if (priceResult.status === 'rejected') throw priceResult.reason;
 
-      setRecords(priceResult.value.records || []);
+      let shown = priceResult.value.records || [];
+      let wider = false;
+      if (district && !shown.some(isLive)) {
+        // No live price from this district today: the state's live prices
+        // are worth more than reference data for the district.
+        const statewide = await api
+          .mandiPrices({ crop, state, limit: 24 })
+          .then((result) => result?.records || [])
+          .catch(() => []);
+        if (request !== latest.current) return;
+        if (statewide.some(isLive)) {
+          shown = statewide;
+          wider = true;
+        }
+      }
+
+      setRecords(shown);
+      setWidened(wider);
       setTrend(trendResult.status === 'fulfilled' ? trendResult.value : null);
       setStatus('ready');
     } catch (caught) {
@@ -224,6 +247,17 @@ export default function Dashboard() {
                 इस जगह आज इस फसल का भाव नहीं आया। दूसरा जिला या फसल चुनकर देखें।
               </p>
             </div>
+          )}
+
+          {widened && sorted.length > 0 && (
+            <p className="mb-2 px-1 text-sm" role="note">
+              No live {crop.split('(')[0]} price from {district} today, so every {state} mandi
+              that reported it is shown.{' '}
+              <span lang="hi" className="muted">
+                {placeHi(district)} से आज {cropHi} का लाइव भाव नहीं आया, इसलिए पूरे {placeHi(state)}{' '}
+                की मंडियाँ दिखाई हैं।
+              </span>
+            </p>
           )}
 
           {sorted.length > 0 && (

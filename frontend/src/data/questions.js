@@ -14,20 +14,20 @@ export const SPEECH_TAGS = {
 // region's crops and mandis; Bhojpuri and Maithili use the Hindi set.
 const SUGGESTIONS = {
   en: [
-    'What is the tomato price in Bihar?',
+    'What is the tomato price in Warangal?',
     'Should I sell onions now or wait?',
     'What is the MSP of wheat this year?',
     'How do I store onions so they do not rot?',
-    'Who is buying wheat near Patna?',
-    'What will the weather be in Patna this week?',
+    'Who is buying maize near Warangal?',
+    'What will the weather be in Warangal this week?',
   ],
   hi: [
-    'बिहार में टमाटर का क्या रेट है?',
+    'वारंगल में टमाटर का क्या रेट है?',
     'क्या मुझे अभी प्याज बेच देना चाहिए?',
     'इस साल गेहूं का MSP कितना है?',
     'प्याज को सड़ने से कैसे बचाएं?',
-    'पटना के पास गेहूं कौन खरीद रहा है?',
-    'इस हफ्ते पटना में मौसम कैसा रहेगा?',
+    'वारंगल के पास मक्का कौन खरीद रहा है?',
+    'इस हफ्ते वारंगल में मौसम कैसा रहेगा?',
   ],
   mr: [
     'नाशिकमध्ये कांद्याचा भाव काय आहे?',

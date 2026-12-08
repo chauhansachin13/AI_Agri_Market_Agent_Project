@@ -34,6 +34,23 @@ function conversationContext(raw) {
 }
 
 /**
+ * Where the farmer farms: the place the client sends (its saved profile,
+ * else the app's default), else the signed-in profile's. The AI service uses
+ * it only when the question, a pincode and GPS give no place. Short strings
+ * only, for the same reason as the conversation context.
+ */
+function homePlace(...candidates) {
+  for (const raw of candidates) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const pick = (value) =>
+      typeof value === 'string' && value.trim() && value.length <= 60 ? value.trim() : null;
+    const state = pick(raw.state);
+    if (state) return { state, district: pick(raw.district) };
+  }
+  return null;
+}
+
+/**
  * Submit a farmer query.
  *
  * The gateway forwards it to the AI service, persists the interaction, and
@@ -61,6 +78,7 @@ queriesRouter.post(
       ip_address: req.ip,
       session_id: sessionId || null,
       context: conversationContext(req.body?.context),
+      home: homePlace(req.body?.home, profile),
       // An explicit 'auto' means the farmer asked for detection, so the stored
       // profile preference must not quietly override it. A stored 'auto' is
       // the same request, and is never forwarded: the AI service accepts only

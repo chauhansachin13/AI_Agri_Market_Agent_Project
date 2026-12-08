@@ -3,7 +3,8 @@ import { useCallback, useState } from 'react';
 /**
  * Browser geolocation, used to seed the Location Resolution Agent.
  *
- * Position is requested only when the farmer asks for it — never on page load.
+ * In the chat, position is requested only when the farmer asks for it. (The
+ * home screen's weather card asks when it opens: see useWeatherHere.)
  * A refusal is a normal outcome, not an error state: the agent falls back to
  * pincode, IP and text extraction, so the UI must stay fully usable without it.
  */

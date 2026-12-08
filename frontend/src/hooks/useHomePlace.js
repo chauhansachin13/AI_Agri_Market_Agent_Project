@@ -1,15 +1,15 @@
 import { useAuth } from '../context/AuthContext.jsx';
 
 // Where to look when the farmer has not told us: a district in the region
-// each language is spoken in.
+// each language is spoken in, else Warangal.
 const PLACE_FOR_LANGUAGE = {
   mr: { state: 'Maharashtra', district: 'Pune' },
   bn: { state: 'West Bengal', district: 'Kolkata' },
   ta: { state: 'Tamil Nadu', district: 'Chennai' },
 };
-const DEFAULT_PLACE = { state: 'Bihar', district: 'Patna' };
+export const DEFAULT_PLACE = { state: 'Telangana', district: 'Warangal' };
 
-/** The farmer's place from their profile, else their language's region. */
+/** The farmer's place from their profile, else their language's region, else Warangal. */
 export default function useHomePlace() {
   const { user, language } = useAuth();
   const saved = user?.location;

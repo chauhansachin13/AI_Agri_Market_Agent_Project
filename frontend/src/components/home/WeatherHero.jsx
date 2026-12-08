@@ -1,17 +1,15 @@
 import { useAuth } from '../../context/AuthContext.jsx';
+import { placeHi } from '../../data/placeNames.js';
 import AnimatedNumber from '../AnimatedNumber.jsx';
 import Icon from '../Icon.jsx';
 
 /**
- * The top of the home screen: who you are, today's weather where you farm,
- * and a small picture of the fields. The sky moves a little, as a weather
- * app's does — the sun's rays turn, clouds drift, rain falls on a rainy day —
- * on plain HTML layers the compositor animates, never on the SVG paths.
+ * The top of the home screen: who you are, today's weather where you are
+ * (or where you farm, if the browser cannot say), and a small picture of the
+ * fields. The sky moves a little, as a weather app's does — the sun's rays
+ * turn, clouds drift, rain falls on a rainy day — on plain HTML layers the
+ * compositor animates, never on the SVG paths.
  */
-const PLACE_HI = {
-  Patna: 'पटना', Pune: 'पुणे', Kolkata: 'कोलकाता', Chennai: 'चेन्नई',
-  Bihar: 'बिहार', Maharashtra: 'महाराष्ट्र', 'West Bengal': 'पश्चिम बंगाल', 'Tamil Nadu': 'तमिलनाडु',
-};
 
 function greeting(hour) {
   if (hour >= 5 && hour < 12) return 'सुप्रभात';
@@ -88,12 +86,15 @@ function Fields() {
   );
 }
 
-export default function WeatherHero({ weather, place, status }) {
+export default function WeatherHero({ weather, place, status, here = false }) {
   const { user } = useAuth();
   const today = weather?.days?.[0];
   const sky = condition(today);
   const name = user?.name?.split(' ')[0] || 'किसान भाई';
-  const where = PLACE_HI[place.district] || place.district || PLACE_HI[place.state] || place.state;
+  // At the browser's position the forecast names the nearest district.
+  const shown = here ? { state: weather?.state, district: weather?.district } : place;
+  const named = placeHi(shown.district) || placeHi(shown.state);
+  const where = named || 'आपकी जगह';
 
   return (
     <section
@@ -172,6 +173,7 @@ export default function WeatherHero({ weather, place, status }) {
       <p className="absolute bottom-2 left-4 flex items-center gap-1.5 rounded-full bg-white/85 px-2.5 py-1 text-xs font-medium text-navy-800 dark:bg-black/40 dark:text-white" lang="hi">
         <Icon name="pin" className="h-3.5 w-3.5" />
         मौसम: {where}
+        {here && named && <span className="opacity-70">· आपकी जगह</span>}
         {weather && !weather.live && <span className="opacity-70">· अनुमान, लाइव नहीं</span>}
       </p>
     </section>

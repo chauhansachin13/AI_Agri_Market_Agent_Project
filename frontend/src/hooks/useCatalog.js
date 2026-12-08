@@ -21,6 +21,7 @@ export const FALLBACK_CATALOG = {
     labels: { en: commodity.split('(')[0].trim(), hi },
   })),
   states: [
+    ['Telangana', ['Warangal', 'Hyderabad', 'Karimnagar', 'Khammam', 'Nizamabad']],
     ['Bihar', ['Patna', 'Muzaffarpur', 'Gaya', 'Bhagalpur', 'Nalanda']],
     ['Madhya Pradesh', ['Indore', 'Bhopal', 'Ujjain', 'Jabalpur']],
     ['Maharashtra', ['Nashik', 'Pune', 'Solapur', 'Nagpur']],

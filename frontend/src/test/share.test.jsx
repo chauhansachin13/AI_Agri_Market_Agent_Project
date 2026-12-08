@@ -194,9 +194,9 @@ describe('the price board', () => {
     expect(screen.getByTestId('share')).toBeInTheDocument();
     const chips = within(screen.getByTestId('ask-chips')).getAllByRole('button');
     expect(chips.map((chip) => chip.textContent)).toEqual([
-      'Bihar में टमाटर अभी बेचें या रुकें?',
-      'Bihar के पास टमाटर का सबसे अच्छा भाव किस मंडी में है?',
-      'अगले हफ्ते Bihar में टमाटर का भाव बढ़ेगा या घटेगा?',
+      'Warangal में टमाटर अभी बेचें या रुकें?',
+      'Warangal के पास टमाटर का सबसे अच्छा भाव किस मंडी में है?',
+      'अगले हफ्ते Warangal में टमाटर का भाव बढ़ेगा या घटेगा?',
       'टमाटर का MSP कितना है?',
     ]);
   });
@@ -208,7 +208,10 @@ describe('the price board', () => {
     fireEvent.click(within(screen.getByTestId('ask-chips')).getAllByRole('button')[0]);
     expect(screen.getByTestId('where')).toHaveTextContent('/chat');
     await waitFor(() => expect(api.askAgent).toHaveBeenCalledTimes(1));
-    expect(JSON.stringify(api.askAgent.mock.calls[0][0])).toContain('Bihar में टमाटर अभी बेचें या रुकें?');
+    expect(api.askAgent.mock.calls[0][0]).toMatchObject({
+      query: 'Warangal में टमाटर अभी बेचें या रुकें?',
+      home: { state: 'Telangana', district: 'Warangal' },
+    });
   });
 });
 

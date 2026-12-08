@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 
 import { useAuth } from '../../context/AuthContext.jsx';
+import { placeHi } from '../../data/placeNames.js';
 import useCatalog from '../../hooks/useCatalog.js';
 import useTodayRates from '../../hooks/useTodayRates.js';
 import { stagger } from '../../motion/stagger.js';
@@ -12,20 +13,19 @@ const rupees = (value, digits = 0) =>
     Number(value) || 0,
   );
 
-const STATE_HI = {
-  Bihar: 'बिहार', Maharashtra: 'महाराष्ट्र', 'West Bengal': 'पश्चिम बंगाल', 'Tamil Nadu': 'तमिलनाडु',
-  'Uttar Pradesh': 'उत्तर प्रदेश', 'Madhya Pradesh': 'मध्य प्रदेश', Punjab: 'पंजाब', Rajasthan: 'राजस्थान',
-};
-
-export default function TodayPrices({ state }) {
+export default function TodayPrices({ state, district = null }) {
   const { language } = useAuth();
   const catalog = useCatalog();
-  const rows = useTodayRates(state);
+  const rows = useTodayRates(state, district);
   const shown = language === 'auto' || language === 'bho' || language === 'mai' ? 'hi' : language;
 
   // Nothing to show is shown as nothing: never a placeholder price.
   if (Array.isArray(rows) && rows.length === 0) return null;
   const live = rows?.every((row) => row.live);
+  // The district's own mandis come first; a crop it had no live price for
+  // today is shown from elsewhere in the state, under that district's name.
+  const allHere = Boolean(district) && rows?.every((row) => row.district === district);
+  const where = placeHi(allHere ? district : state);
 
   return (
     <section className="surface overflow-hidden" aria-labelledby="today-title">
@@ -33,7 +33,7 @@ export default function TodayPrices({ state }) {
         <div className="min-w-0 flex-1 leading-tight">
           <h2 id="today-title" className="text-base" lang="hi">आज के भाव</h2>
           <p className="muted text-xs" lang="hi">
-            {STATE_HI[state] || state} की सबसे अच्छी मंडी · ₹ प्रति क्विंटल
+            {where} की सबसे अच्छी मंडी · ₹ प्रति क्विंटल
           </p>
         </div>
         {rows && !live && <span className="chip-harvest" lang="hi">संदर्भ डेटा</span>}
@@ -74,6 +74,9 @@ export default function TodayPrices({ state }) {
                     <span className="muted block truncate text-xs">
                       {label !== english ? `${english} · ` : ''}
                       {row.market}
+                      {district && row.district && row.district !== district && row.district !== row.market
+                        ? `, ${row.district}`
+                        : ''}
                     </span>
                   </span>
                   <span className="text-right leading-tight">

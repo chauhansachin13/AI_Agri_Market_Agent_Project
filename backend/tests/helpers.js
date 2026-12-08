@@ -179,6 +179,17 @@ export async function startStubAiService({ failWith } = {}) {
     });
   });
 
+  app.get('/weather/outlook', (req, res) => {
+    calls.push({ path: '/weather/outlook', query: req.query });
+    res.json({
+      state: req.query.state ?? null,
+      district: req.query.district ?? null,
+      source: 'climatology',
+      live: false,
+      days: [{ day: '2026-08-01', rainfall_mm: 0, max_temp_c: 31, min_temp_c: 22 }],
+    });
+  });
+
   await new Promise((resolve) => {
     stubServer = app.listen(0, resolve);
   });

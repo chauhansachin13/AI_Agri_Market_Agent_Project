@@ -340,14 +340,32 @@ def _lookup_ip(ip_address: str) -> LocationContext | None:
     return None
 
 
+def from_home(state: str | None, district: str | None) -> LocationContext | None:
+    """The farmer's home place as the client sent it, checked against the lexicon.
+
+    A state we do not know is ignored, and so is a district outside its state.
+    """
+    if state not in STATE_DISTRICTS:
+        return None
+    if district not in STATE_DISTRICTS[state]:
+        district = None
+    return LocationContext(state=state, district=district, resolved_by="home", confidence=0.5)
+
+
 def resolve(
     text: str,
     pincode: str | None = None,
     ip_address: str | None = None,
     coordinates: GeoPoint | None = None,
     language: str | None = None,
+    home: tuple[str | None, str | None] | None = None,
 ) -> LocationContext:
-    """Apply the full resolution hierarchy and return the best context found."""
+    """Apply the full resolution hierarchy and return the best context found.
+
+    The farmer's home place (`home`, a state and district) comes last: it
+    answers "tomato price?" with their own district, never overrides a place
+    the question, a pincode, GPS or the IP address gave.
+    """
     explicit = from_text(text, language)
     if explicit is not None and explicit.district:
         return explicit
@@ -368,6 +386,10 @@ def resolve(
     for candidate in (explicit, by_pincode):
         if candidate is not None:
             return candidate
+
+    by_home = from_home(*home) if home else None
+    if by_home is not None:
+        return by_home
 
     return LocationContext(resolved_by="unresolved", confidence=0.0)
 
@@ -395,6 +417,7 @@ def nearest_districts(state: str, district: str, limit: int = 4) -> list[tuple[s
 
 
 __all__ = [
-    "from_text", "from_pincode", "from_coordinates", "from_ip", "resolve", "pincode_in_text",
+    "from_text", "from_pincode", "from_coordinates", "from_ip", "from_home", "resolve",
+    "pincode_in_text",
     "haversine_km", "nearest_districts", "place_hits", "place_spans", "PlaceHit",
 ]

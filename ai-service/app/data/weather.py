@@ -290,16 +290,26 @@ def fetch_outlook(
     district: str | None = None,
     crop: str | None = None,
     days: int = 7,
+    latitude: float | None = None,
+    longitude: float | None = None,
 ) -> WeatherOutlook:
-    """Weather outlook for a district, assessed for its effect on supply."""
+    """Weather outlook for a district, assessed for its effect on supply.
+
+    With `latitude` and `longitude` the forecast is for that point (where the
+    farmer is now) rather than the district's centre; the district still names
+    the place and seeds the fallback.
+    """
     settings = get_settings()
     today = date.today()
 
     if not settings.offline_mode:
-        centroid = DISTRICT_CENTROIDS.get((state or "", district or ""))
-        if centroid is not None:
+        if latitude is not None and longitude is not None:
+            point: tuple[float, float] | None = (latitude, longitude)
+        else:
+            point = DISTRICT_CENTROIDS.get((state or "", district or ""))
+        if point is not None:
             try:  # pragma: no cover - network path
-                forecast = _fetch_open_meteo(centroid[0], centroid[1], days)
+                forecast = _fetch_open_meteo(point[0], point[1], days)
                 if forecast:
                     return _assess(
                         WeatherOutlook(

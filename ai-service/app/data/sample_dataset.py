@@ -62,6 +62,12 @@ MARKETS: dict[str, list[str]] = {
     "Hooghly": ["Sheoraphuli", "Arambagh", "Tarakeswar"],
     "Purba Bardhaman": ["Bardhaman", "Kalna", "Katwa"],
     "Hyderabad": ["Bowenpally", "Gaddiannaram"],
+    # The app's default place and the districts nearest it.
+    "Warangal": ["Warangal", "Narsampet", "Kesamudram"],
+    "Karimnagar": ["Karimnagar", "Jammikunta", "Huzurabad"],
+    "Khammam": ["Khammam", "Madhira"],
+    "Siddipet": ["Siddipet", "Gajwel"],
+    "Suryapet": ["Suryapet", "Kodad"],
     "Mandsaur": ["Mandsaur"],
     "Kota": ["Kota", "Ramganj Mandi"],
 }

@@ -69,13 +69,29 @@ pricesRouter.get(
   }),
 );
 
-/** Weather outlook and its implication for supply (§6.3). */
+// A coordinate rounded to one decimal place, about 11 km: close enough for a
+// forecast, and no finer position is passed on, cached or logged upstream.
+function coarse(raw, limit) {
+  const value = Number.parseFloat(raw);
+  if (!Number.isFinite(value) || Math.abs(value) > limit) return undefined;
+  return Math.round(value * 10) / 10;
+}
+
+/**
+ * Weather outlook and its implication for supply (§6.3). With `lat` and
+ * `lon` it is the weather where the farmer is now, and the place is ignored.
+ */
 pricesRouter.get(
   '/weather',
   asyncRoute(async (req, res) => {
+    const lat = coarse(req.query.lat, 90);
+    const lon = coarse(req.query.lon, 180);
+    const where =
+      lat !== undefined && lon !== undefined
+        ? { lat, lon }
+        : { state: req.query.state, district: req.query.district };
     const params = {
-      state: req.query.state,
-      district: req.query.district,
+      ...where,
       crop: req.query.crop,
       days: Math.min(Number.parseInt(req.query.days, 10) || 7, 16),
     };
