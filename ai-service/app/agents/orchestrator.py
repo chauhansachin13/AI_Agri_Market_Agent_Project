@@ -4,7 +4,7 @@ The ReAct paradigm interleaves natural-language reasoning (Thought) with tool
 invocations (Action) and their results (Observation) until an answer is
 reached. Two execution modes share one tool suite and one output schema:
 
-  * **Agentic mode** — LangChain's ``AgentExecutor`` binds the five tools to
+  * **Agentic mode** — LangChain's ``AgentExecutor`` binds the seven tools to
     Gemini 2.5 Flash, which selects them dynamically. Every intermediate step
     is captured and surfaced in the Explainable AI panel.
   * **Deterministic mode** — when no LLM is configured, the same tools run in
@@ -12,7 +12,8 @@ reached. Two execution modes share one tool suite and one output schema:
     produced, so the XAI panel and the response schema never change shape.
 
 Both modes end in the same place: the Sell Decision agent, the Fact-Check
-agent, and bilingual answer generation.
+agent, and answer generation in the farmer's language (plus English and
+Hindi for the response schema).
 """
 
 from __future__ import annotations
