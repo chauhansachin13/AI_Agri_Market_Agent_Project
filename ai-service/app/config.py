@@ -80,6 +80,16 @@ class Settings:
     # --- Prediction (Chapter 4.6.1) -----------------------------------------
     ema_windows: tuple[int, int, int] = (7, 14, 30)
 
+    # --- Price history store -------------------------------------------------
+    # PostgreSQL in production; any SQLAlchemy URL works (tests use SQLite).
+    # Unset, the store is off and history comes from the bundled sample series.
+    database_url: str | None = None
+    # Real history replaces the sample series for a crop and place only once
+    # this many days of it are stored; the two are never mixed in one series.
+    history_min_real_days: int = 14
+    ingest_page_size: int = 1000
+    ingest_max_pages: int = 200
+
     # --- Service -------------------------------------------------------------
     offline_mode: bool = False
     cors_origins: tuple[str, ...] = ("http://localhost:5173", "http://localhost:3000")
@@ -114,6 +124,10 @@ def get_settings() -> Settings:
         agmarknet_record_limit=_env_int("AGMARKNET_RECORD_LIMIT", 50),
         ip_geolocation=_env_flag("IP_GEOLOCATION", False),
         rag_top_k=_env_int("RAG_TOP_K", 5),
+        database_url=os.getenv("DATABASE_URL") or None,
+        history_min_real_days=_env_int("HISTORY_MIN_REAL_DAYS", 14),
+        ingest_page_size=_env_int("INGEST_PAGE_SIZE", 1000),
+        ingest_max_pages=_env_int("INGEST_MAX_PAGES", 200),
         offline_mode=_env_flag("OFFLINE_MODE", False),
         cors_origins=tuple(o.strip() for o in origins.split(",")) if origins
         else ("http://localhost:5173", "http://localhost:3000"),

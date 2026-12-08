@@ -10,4 +10,7 @@ uvicorn[standard]>=0.30.0
 pydantic>=2.8.0
 httpx>=0.27.0
 python-dotenv>=1.0.1
+# The price history store. Off unless DATABASE_URL is set; the tests run it on
+# SQLite. PostgreSQL also needs psycopg[binary] (in requirements.txt).
+SQLAlchemy>=2.0.36
 pytest>=8.3.0

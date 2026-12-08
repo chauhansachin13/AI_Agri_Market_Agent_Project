@@ -11,9 +11,31 @@ services:
       AGMARKNET_API_KEY: "${AGMARKNET_API_KEY:-}"
       TAVILY_API_KEY: "${TAVILY_API_KEY:-}"
       CORS_ORIGINS: "http://localhost:4000"
+      # Price history. Fill it once a day with:
+      #   docker compose run --rm ai-service python -m app.jobs.ingest_prices
+      DATABASE_URL: "postgresql://agri:${POSTGRES_PASSWORD:-agri-local-only}@db:5432/agri"
+    depends_on:
+      db:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # PostgreSQL for the price history store. Its port is not published: only
+  # the AI service reaches it, over the compose network.
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: agri
+      POSTGRES_USER: agri
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-agri-local-only}"
+    volumes:
+      - prices:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "agri", "-d", "agri"]
+      interval: 10s
       timeout: 5s
       retries: 5
 
@@ -39,3 +61,6 @@ services:
     depends_on:
       ai-service:
         condition: service_healthy
+
+volumes:
+  prices:

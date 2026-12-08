@@ -289,10 +289,14 @@ class TunedRidgeForecaster(RidgeARForecaster):
     PENALTIES = (0.1, 0.3, 1.0, 3.0)
     WINDOW = 7
 
-    def __init__(self, folds: int = 4, conformal_folds: int = 8, lags: tuple[int, ...] = DEFAULT_LAGS):
+    def __init__(self, folds: int = 4, conformal_folds: int = 8, lags: tuple[int, ...] = DEFAULT_LAGS,
+                 fixed_penalty: float | None = None):
         super().__init__(penalty=1.0, lags=lags)
         self.folds = folds
         self.conformal_folds = conformal_folds
+        # Set from the weekly retrain (app/jobs/retrain_forecasts.py): the
+        # penalty chosen on this series' real prices, so a request reuses it.
+        self.fixed_penalty = fixed_penalty
 
     def _windows(self, series: list[float], count: int):
         for fold in range(1, count + 1):
@@ -331,7 +335,12 @@ class TunedRidgeForecaster(RidgeARForecaster):
         if len(series) < MIN_TRAINING_POINTS:
             return super().fit_predict(series, horizon, start_day_index)
 
-        penalty = self.choose_penalty(series, start_day_index)
+        if self.fixed_penalty is not None:
+            penalty = self.fixed_penalty
+            chosen = f"penalty {penalty:g} from the weekly retrain on real prices"
+        else:
+            penalty = self.choose_penalty(series, start_day_index)
+            chosen = f"penalty {penalty:g} chosen on {self.folds} validation weeks"
         model = RidgeARForecaster(penalty=penalty, lags=self.lags)
         forecast = model.fit_predict(series, horizon, start_day_index)
 
@@ -349,8 +358,7 @@ class TunedRidgeForecaster(RidgeARForecaster):
                 point.lower = round(point.value - spread, 2)
                 point.upper = round(point.value + spread, 2)
             forecast.notes.append(
-                f"penalty {penalty:g} chosen on {self.folds} validation weeks; "
-                f"interval calibrated on {len(scaled)} validation days"
+                f"{chosen}; interval calibrated on {len(scaled)} validation days"
             )
         return forecast
 

@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import date
 
 from ..data import agmarknet_gov
-from ..forecast.models import select_forecaster
+from ..forecast.models import TunedRidgeForecaster, select_forecaster
 from ..schemas import PriceRecord
 from ..tools.prediction_tool import _daily_modal_series
 from .base import Tool, ToolResult
@@ -56,6 +56,14 @@ def forecast_price(
         )
 
     forecaster = select_forecaster(prefer_neural=prefer_neural)
+    # On real prices, reuse what the weekly retrain chose for this series.
+    retrain = None
+    if isinstance(forecaster, TunedRidgeForecaster) and history[0].source == "agmarknet":
+        from ..store.forecasts import latest_run
+
+        retrain = latest_run(crop, state, district)
+        if retrain is not None and retrain.penalty is not None:
+            forecaster.fixed_penalty = retrain.penalty
     forecast = forecaster.fit_predict(
         series, horizon=horizon, start_day_index=series_start_day(history)
     )
@@ -79,6 +87,12 @@ def forecast_price(
         lines.append(
             f"  Backtested error {forecast.mape:.1f}%{comparison}; "
             f"forecast confidence {forecast.confidence:.2f}."
+        )
+    if retrain is not None and retrain.mape is not None and retrain.naive_mape is not None:
+        lines.append(
+            f"  Weekly retrain on real prices ({retrain.trained_at:%d %b %Y}): backtest error "
+            f"{retrain.mape:.1f}% against {retrain.naive_mape:.1f}% for a naive forecast, "
+            f"over the last {retrain.windows} weeks."
         )
     for note in forecast.notes:
         lines.append(f"  Note: {note}")

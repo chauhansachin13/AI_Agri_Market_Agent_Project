@@ -141,6 +141,23 @@ agent had just produced. The regression test
 `test_a_forecast_value_is_traceable_not_a_hallucination` exists to keep that
 from returning.
 
+## Weekly retrain on real prices
+
+With the price history database ([DATABASE.md](DATABASE.md)) the forecaster
+also learns from real series. Once a week, `python -m app.jobs.retrain_forecasts`
+takes every crop–district series with at least 42 real days in the last 180,
+backtests the tuned ridge model on the last 4 weeks, one week at a time,
+against the naive forecast, and stores both errors, the interval coverage and
+the penalty it chose.
+
+When a forecast runs on a series' real prices, it uses that stored penalty
+instead of choosing one per request, and quotes the backtest in the answer:
+*"Weekly retrain on real prices (08 Dec 2026): backtest error X% against Y% for
+a naive forecast, over the last 4 weeks."* A run older than 8 days is ignored.
+
+No real-price scores exist yet: they need six weeks of daily loads. The table
+above is still measured on the sample series.
+
 ## Limitations
 
 - Recursive multi-step forecasting compounds error; beyond about two weeks the
@@ -149,6 +166,7 @@ from returning.
   export policy all move prices and none of them are inputs.
 - The offline dataset is smooth by construction, so backtested errors on it are
   flattering. Real Agmarknet series are noisier, and the reported MAPE on live
-  data will be higher.
+  data will be higher. The weekly retrain will measure it, once six weeks of
+  real prices are stored.
 - The LSTM trains per request rather than from a persisted checkpoint, which
   bounds how large it can usefully be.

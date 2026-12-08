@@ -222,6 +222,12 @@ Plus things the report does not mention but a farmer needs:
   questions, passages about the asked crop rose from 35% to 100%.
 - **A forecaster tuned per series**, with a calibrated interval, evaluated on
   600 forecasts across a whole year rather than on one date.
+- **Real price history.** The open API serves only today, so a daily job saves
+  each day's feed in PostgreSQL, checks it (missing markets, late rows, tenfold
+  jumps, modal outside min–max) and logs what it found. After 14 days a crop's
+  trend and forecast run on real prices, and a weekly job retrains on them. An
+  index on the series made the history query 88 times faster, measured with
+  `EXPLAIN ANALYZE`. See [docs/DATABASE.md](docs/DATABASE.md).
 - **Answers about MSP, seasons, storage, mandi charges and the weather.** A
   knowledge base (support prices with the Cabinet decision behind each, a
   seasonal pattern for every crop, 22 guides) behind hybrid BM25 + dense
@@ -300,7 +306,9 @@ accordingly.
 docker compose up --build
 ```
 
-Two containers; the app is on <http://localhost:4000>.
+Three containers: the app on <http://localhost:4000>, the AI service, and
+PostgreSQL for the price history. Load a day's prices into it with
+`docker compose run --rm ai-service python -m app.jobs.ingest_prices`.
 
 ### Anywhere else
 
@@ -336,6 +344,7 @@ is independent, and the system reports which are active on `/health`:
 | `GEMINI_API_KEY` | The Gemini ReAct loop and LLM-written answers |
 | `TAVILY_API_KEY` | Internet search for market news |
 | `MONGO_URI` | Persistent accounts, history and listings |
+| `DATABASE_URL` | The PostgreSQL price history: daily loads, real-price trends and forecasts, the weekly retrain ([docs/DATABASE.md](docs/DATABASE.md)) |
 | `WHATSAPP_*` | The WhatsApp channel (see `backend/.env.example`) |
 
 ---
@@ -378,6 +387,7 @@ fact check      : partially_verified
 | `GET` | `/weather/outlook` | Weather outlook and its supply implication |
 | `GET` | `/languages` | Supported languages, for the picker |
 | `GET` | `/catalog` | Every crop and place the parser knows, for the pickers |
+| `GET` | `/data/status` | Price history: rows stored, the last daily load and its checks, the last retrain |
 | `GET` | `/health` | Liveness, plus which integrations are active |
 
 ### Gateway (port 5000)
@@ -441,7 +451,7 @@ cd ai-service && .venv/bin/python -m eval.run_eval     # accuracy report
 The suites run fully offline — no API keys, no database, no network.
 
 ```bash
-cd ai-service && .venv/bin/python -m pytest tests/ -q   # 697 tests
+cd ai-service && .venv/bin/python -m pytest tests/ -q   # 719 tests
 cd backend    && npm test                               # 147 tests
 cd frontend   && npm test                               # 126 tests
 ```
@@ -557,6 +567,10 @@ model is no better than a naive guess. See
   forecasting compounds error beyond about two weeks.
 - The offline dataset is smooth by construction, so backtested errors on it
   flatter the model; real Agmarknet series are noisier.
+- Without the price history database, past days are a sample series even in
+  live mode: the open API serves only the current day. With it, real history
+  builds up one day at a time: 14 days before a series uses real prices, 42
+  before the weekly retrain scores it.
 - The marketplace has no payments, escrow or identity verification. It connects
   a farmer to a buyer; the transaction itself happens offline.
 

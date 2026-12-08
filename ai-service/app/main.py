@@ -23,6 +23,7 @@ from .schemas import (
     TrendAnalysis,
     WeatherSignal,
 )
+from .store import store_enabled
 from .tools import forecast_tool, prediction_tool, weather_tool
 
 VERSION = "1.0.0"
@@ -61,6 +62,7 @@ def health() -> HealthResponse:
         tavily_enabled=settings.tavily_enabled,
         agmarknet_live=settings.agmarknet_live,
         vector_documents=len(get_store()),
+        price_store=store_enabled(),
     )
 
 
@@ -203,6 +205,16 @@ def weather_outlook(
     if model is None:
         raise HTTPException(status_code=404, detail="No weather outlook available")
     return model
+
+
+@app.get("/data/status", tags=["data"])
+def data_status() -> dict:
+    """What the price history store holds: rows, the last daily load and what
+    its checks found, and the last weekly retrain. `{"store": "off"}` when no
+    DATABASE_URL is configured."""
+    from .store.status import store_status
+
+    return store_status()
 
 
 @app.get("/mandi/series", tags=["data"])

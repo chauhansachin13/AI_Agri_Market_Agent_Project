@@ -13,6 +13,7 @@ weak evidence.
 from __future__ import annotations
 
 import math
+from datetime import date
 
 from ..config import get_settings
 from ..data import agmarknet_gov
@@ -47,14 +48,37 @@ def relative_volatility(values: list[float]) -> float:
 
 
 def _daily_modal_series(records: list[PriceRecord]) -> list[float]:
-    """Collapse multi-market records into one modal price per day, oldest first."""
+    """Collapse multi-market records into one modal price per day, oldest first.
+
+    Real mandis do not report every day (Sundays, holidays, strikes). A day
+    with no report carries the last price over, for gaps of up to
+    `MAX_FILLED_GAP` days, so that a 7-step lag still means a week. The sample
+    series has no gaps, so it comes out unchanged.
+    """
     by_date: dict[str, list[float]] = {}
     for record in records:
         by_date.setdefault(record.arrival_date, []).append(record.modal_price)
-    return [
-        round(sum(prices) / len(prices), 2)
-        for _, prices in sorted(by_date.items())
-    ]
+    days = sorted(by_date.items())
+    series = [round(sum(prices) / len(prices), 2) for _, prices in days]
+    return _fill_closed_days([day for day, _ in days], series)
+
+
+MAX_FILLED_GAP = 7
+
+
+def _fill_closed_days(dates: list[str], values: list[float]) -> list[float]:
+    try:
+        parsed = [date.fromisoformat(day[:10]) for day in dates]
+    except ValueError:  # not ISO dates (a live single-day fetch): nothing to fill
+        return values
+    filled: list[float] = []
+    for index, (day, value) in enumerate(zip(parsed, values)):
+        if index:
+            gap = (day - parsed[index - 1]).days - 1
+            if 0 < gap <= MAX_FILLED_GAP:
+                filled.extend([filled[-1]] * gap)
+        filled.append(value)
+    return filled
 
 
 def classify_trend(series: list[float]) -> TrendAnalysis:

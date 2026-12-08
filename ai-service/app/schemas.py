@@ -314,3 +314,6 @@ class HealthResponse(BaseModel):
     tavily_enabled: bool
     agmarknet_live: bool
     vector_documents: int
+    # DATABASE_URL is set. Whether it is reachable, and what it holds, is
+    # GET /data/status: the health probe stays free of database calls.
+    price_store: bool = False

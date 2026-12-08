@@ -24,7 +24,8 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-core.txt
       - name: Run tests
-        # The suite runs fully offline: no API keys, no network, no database.
+        # The suite runs fully offline: no API keys, no network, no database
+        # server (the price store tests use their own SQLite files).
         env:
           OFFLINE_MODE: '1'
         run: python -m pytest tests/ -q

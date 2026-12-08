@@ -148,6 +148,7 @@ def test_health_endpoint_reports_integration_state():
     assert body["status"] == "ok"
     assert body["llm_enabled"] is False
     assert body["vector_documents"] > 0
+    assert body["price_store"] is False  # no DATABASE_URL in the tests
 
 
 def test_agent_query_endpoint_returns_the_section_4_7_schema():

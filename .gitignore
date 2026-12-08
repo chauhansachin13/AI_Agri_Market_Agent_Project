@@ -20,6 +20,8 @@ build/
 # Generated data
 ai-service/data/faiss_index/
 ai-service/data/mandi_corpus.json
+# A local price history store (DATABASE_URL=sqlite:///data/prices.db)
+ai-service/data/*.db
 
 # Test and tooling caches
 .pytest_cache/

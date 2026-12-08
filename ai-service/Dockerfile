@@ -4,7 +4,8 @@ WORKDIR /app
 
 # Install dependencies first so the layer is cached across source changes.
 COPY requirements-core.txt .
-RUN pip install --no-cache-dir -r requirements-core.txt
+# psycopg is the PostgreSQL driver for the price history store.
+RUN pip install --no-cache-dir -r requirements-core.txt "psycopg[binary]>=3.2"
 
 COPY app ./app
 

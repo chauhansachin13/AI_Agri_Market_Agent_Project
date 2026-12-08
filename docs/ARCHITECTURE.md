@@ -161,6 +161,14 @@ produces one upstream call. This is what produces the two response-time modes
 the report measures — roughly 1.8 s served from cache against 4.2 s on a live
 government API call. `X-Cache: HIT|MISS` is returned on every cached route.
 
+## Price history
+
+The open Agmarknet API serves only the current day. With `DATABASE_URL` set, a
+daily job saves each day's feed in PostgreSQL and checks it, and the trend,
+chart and forecast read a series' real days once there are 14 of them. Until
+then, or without the database, they use the sample series, never a mix. See
+[DATABASE.md](DATABASE.md).
+
 ## Locating the farmer
 
 A place named in the question wins. Failing that, a follow-up keeps the place
@@ -182,6 +190,8 @@ Every external dependency is optional, and each failure is contained:
 | `sentence-transformers` | 384-dim hashing encoder |
 | `faiss` | exact brute-force cosine search, same ranking |
 | `MONGO_URI` | in-memory store; no persistence across restarts |
+| `DATABASE_URL` | past days come from the sample series; no daily load or weekly retrain |
+| price database unreachable | the sample series after at most 5 s; not tried again for a minute; `/data/status` reports it |
 | `torch` | ridge autoregression instead of the LSTM forecaster |
 | `transformers` | template answers only; no NLLB-200 free-text translation |
 | weather network | calibrated seasonal climatology; outlook marked not live |

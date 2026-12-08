@@ -190,11 +190,22 @@ def fetch_price_history(
     district: str | None = None,
     days: int = 45,
 ) -> list[PriceRecord]:
-    """Historical daily records feeding the EMA trend model (§4.6.1).
+    """Historical daily records feeding the trend, the forecast and the charts.
 
-    The open-data resource exposes only the current arrival day, so history is
-    assembled from the local cache/corpus rather than a portal call.
+    The open-data resource exposes only the current arrival day, so history
+    has to be collected: the daily load (`app/jobs/ingest_prices.py`) saves
+    each day's records in the price store. Once the store holds at least
+    `HISTORY_MIN_REAL_DAYS` days for this crop and place, those real records
+    are used. Until then, or with no store configured, the bundled sample
+    series is used, every record tagged `source="sample"`. The two are never
+    mixed in one series: a series spliced from real and simulated prices would
+    show a jump that never happened.
     """
+    from ..store import prices as price_store
+
+    stored = price_store.history(commodity, state, district, days)
+    if len({r.arrival_date for r in stored}) >= get_settings().history_min_real_days:
+        return stored
     return synthesize_price_series(
         commodity=commodity, state=state, district=district, days=days
     )

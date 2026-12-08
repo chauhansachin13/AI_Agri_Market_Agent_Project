@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ.setdefault("OFFLINE_MODE", "1")
 
 from app.config import get_settings  # noqa: E402
+from app.store import reset_engine  # noqa: E402
 from app.rag import embeddings, faiss_store  # noqa: E402
 
 
@@ -23,9 +24,13 @@ def _offline_environment(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("TAVILY_API_KEY", raising=False)
     monkeypatch.delenv("AGMARKNET_API_KEY", raising=False)
+    # No test reads a developer's own database; the store tests set their own.
+    monkeypatch.delenv("DATABASE_URL", raising=False)
     get_settings.cache_clear()
+    reset_engine()
     yield
     get_settings.cache_clear()
+    reset_engine()
 
 
 @pytest.fixture(scope="session")
