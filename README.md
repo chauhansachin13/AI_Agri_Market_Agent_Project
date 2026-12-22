@@ -243,11 +243,11 @@ Plus things the report does not mention but a farmer needs:
   question that names no place start there; a place the question names still
   wins. When the district has no live price for a crop that day, the board
   shows the state's live prices and says so.
-- **Weather where you are.** The home screen asks the browser for its position
-  and shows the week's weather there, named after the nearest district. If the
-  browser says no or does not answer within 1.5 seconds, it shows the home
-  district's weather. Only a position rounded to about 11 km leaves the
-  browser, and nothing stores it.
+- **Weather where you are.** The home screen shows the home district's weather
+  at once and asks the browser for its position. If the browser shares it, the
+  card switches to the week's weather there, named after the nearest district.
+  Only a position rounded to about 11 km leaves the browser, and nothing
+  stores it.
 
 - **Price alerts.** A standing watch — "tell me when wheat in Patna reaches
   ₹2,600" — evaluated against the cached feed, so nobody has to check the board
@@ -257,7 +257,14 @@ Plus things the report does not mention but a farmer needs:
   quoting gross gaps sends people on trips that cost more than they gain.
 - **Installable and offline.** A service worker caches the shell and the last
   good price responses, and marks cached figures with `X-From-Cache` so the UI
-  can say the number may be stale. Installable to an Android home screen.
+  can say the number may be stale. On a slow link it shows the kept page after
+  3 s and the kept prices after 6 s, and it fetches the other pages' code only
+  once the page is idle (never on 2G or data saver). Installable to an Android
+  home screen.
+- **Light first load.** The page draws a static frame before its script runs,
+  scripts and styles go out brotli-compressed (334 KB to about 90 KB), and the
+  home screen makes four API calls: one for all six crops' rates, instead of
+  twelve.
 - **Phone and desktop.** A phone gets a bottom bar and one-hand sheets. A
   laptop (1024px and wider) gets a navigation rail, a wide screen (1280px and
   wider) a drawer with the full page names. Both have an ask box in the top
@@ -334,18 +341,19 @@ infra/azure/deploy.sh
 | Images | Azure Container Registry, pulled with a managed identity: no registry password exists |
 | Logs | Log Analytics, kept 30 days |
 
-Both apps scale to zero when idle. Measured after five and a half idle
-minutes, the first page took 27.8 s and the first question 26.6 s while the
-containers started; the next question took 0.36 s. The gateway waits up to
-38 s for the AI service, so a cold start is not reported as a failure. To keep
-one small replica of each app running instead (no cold start, about $10 a
-month more at list prices):
+Each app keeps one small replica running (0.25 vCPU and 0.5 GiB; peak memory
+measured at 223 MB for the web app and 182 MB for the AI service), so no visit
+waits for a cold start. That costs about $10 a month at list prices. When they
+scaled to zero instead, a first visit after 5 idle minutes waited 18-32 s for
+the page and then 19-30 s more for the AI service, because each container
+starts only when a request reaches it. To go back to scale-to-zero:
 
 ```bash
-ALWAYS_ON=1 infra/azure/deploy.sh --no-build
+ALWAYS_ON=0 infra/azure/deploy.sh --no-build
 ```
 
-`ALWAYS_ON=0` lets them scale to zero again. The script generates the
+`ALWAYS_ON=1` keeps them running again. A custom domain bound to `agri-web`
+is kept on every redeploy. The script generates the
 database password and the login-token secret on the first run and keeps them
 as Container Apps secrets; nothing secret is printed or committed. To add the
 data.gov.in key (live prices and the daily load) or the Gemini key:
@@ -359,11 +367,13 @@ It asks for each key without showing it; Enter keeps the current one.
 data.gov.in refuses connections from UAE North. On 9 December 2026 every call
 from the AI service was refused or timed out, while the same key answered in
 under a second from India. So the hosted app answers from the bundled
-reference prices, and the daily load fails the same way. A failed call is not
-retried, and live calls then pause for ten minutes (`AGMARKNET_PAUSE_SECONDS`).
-One answer waits a few seconds instead of every answer timing out, and
-`/health` shows `agmarknet_paused` while a pause runs. Live prices on the
-hosted app need the price calls to come from an Indian address.
+reference prices, and the daily load fails the same way. No answer waits for
+the portal: the AI service checks it once in the background at start-up, uses
+it only after a check or a live call has succeeded, and after a failure checks
+again only once the pause has run out (`AGMARKNET_PAUSE_SECONDS`, ten
+minutes). `/health` reports `agmarknet_state` (`off`, `unknown`, `up` or
+`down`) and still `agmarknet_paused`. Live prices on the hosted app need the
+price calls to come from an Indian address.
 
 What an Azure for Students subscription changes:
 
@@ -426,9 +436,11 @@ is independent, and the system reports which are active on `/health`:
 | `DATABASE_URL` | The PostgreSQL price history: daily loads, real-price trends and forecasts, the weekly retrain ([docs/DATABASE.md](docs/DATABASE.md)) |
 | `WHATSAPP_*` | The WhatsApp channel (see `backend/.env.example`) |
 
-If a live price call fails, it is not retried on a network error, and live
-calls pause for `AGMARKNET_PAUSE_SECONDS` (default 600) while the bundled
-dataset answers, each answer marked as such.
+No answer waits for data.gov.in. The AI service checks it once in the
+background at start-up and calls it only after a check or a live call has
+succeeded. After a failure the bundled dataset answers, each answer marked as
+such, and the portal is checked again after `AGMARKNET_PAUSE_SECONDS`
+(default 600).
 
 ---
 
@@ -486,6 +498,7 @@ fact check      : partially_verified
 | `GET` | `/api/queries/stats` | — | Aggregate query statistics |
 | `GET` | `/api/catalog` | — | Crops and places for the pickers |
 | `GET` | `/api/mandis` | — | Cached price records |
+| `GET` | `/api/mandis/today` | — | Today's best rate for each staple crop, district first, in one call |
 | `GET` | `/api/mandis/buyers` | — | Buyer contacts |
 | `GET` | `/api/prices/trend` | — | Trend analysis |
 | `GET` | `/api/prices/series` | — | Price series |
@@ -534,9 +547,9 @@ cd ai-service && .venv/bin/python -m eval.run_eval     # accuracy report
 The suites run fully offline — no API keys, no database, no network.
 
 ```bash
-cd ai-service && .venv/bin/python -m pytest tests/ -q   # 740 tests
-cd backend    && npm test                               # 153 tests
-cd frontend   && npm test                               # 136 tests
+cd ai-service && .venv/bin/python -m pytest tests/ -q   # 761 tests
+cd backend    && npm test                               # 214 tests
+cd frontend   && npm test                               # 218 tests
 ```
 
 ### What the accuracy harness measures

@@ -39,6 +39,9 @@ param geminiKey string = ''
 @description('Keep one small replica of each app running, so the site never waits for a cold start (about $10 a month at UAE North prices). False: both apps scale to zero when idle, and the first visit after about 5 idle minutes waits about 30 s.')
 param alwaysOn bool = false
 
+@description('Custom domains bound to the web app, as Azure lists them: { name, bindingType, certificateId }. deploy.sh passes the ones already bound, so a redeploy keeps them.')
+param webCustomDomains array = []
+
 @description('When the daily load runs, in UTC. 16:30 UTC is 22:00 in India.')
 param dailyLoadCron string = '30 16 * * *'
 
@@ -265,6 +268,7 @@ resource webApp 'Microsoft.App/containerApps@2024-03-01' = if (deployApps) {
         targetPort: 4000
         transport: 'auto'
         allowInsecure: false
+        customDomains: webCustomDomains
       }
       registries: registries
       secrets: [

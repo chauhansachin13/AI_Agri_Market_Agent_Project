@@ -9,6 +9,7 @@
 # RESOURCE_GROUP (default agri-market-rg) can be set in the environment.
 # ALWAYS_ON=1 keeps one replica of each app running (no cold start, about $10
 # a month more); ALWAYS_ON=0 lets them scale to zero. Unset keeps what runs.
+# A custom domain already bound to agri-web is kept on every redeploy.
 # Secrets are generated on the first run, kept as Container Apps secrets and
 # reused after that. Nothing secret is printed; the only file that holds them
 # is a temporary parameters file, deleted on exit.
@@ -61,6 +62,11 @@ if [[ -z "${ALWAYS_ON:-}" ]]; then
   MIN=$(az containerapp show -g "$RG" -n agri-web --query properties.template.scale.minReplicas -o tsv 2>/dev/null || true)
   [[ "$MIN" == 1 ]] && ALWAYS_ON=1 || ALWAYS_ON=0
 fi
+# Domains bound outside this script (az containerapp hostname bind): without
+# them in the template, the next deploy would remove them.
+WEB_DOMAINS=$(az containerapp show -g "$RG" -n agri-web \
+  --query "properties.configuration.ingress.customDomains" -o json 2>/dev/null || true)
+[[ -n "$WEB_DOMAINS" && "$WEB_DOMAINS" != "null" ]] || WEB_DOMAINS='[]'
 if ((ASK_KEYS)); then
   read -rsp "data.gov.in API key (Enter keeps the current one): " key && echo
   [[ -z "$key" ]] || AGMARKNET_KEY=$key
@@ -72,7 +78,7 @@ PARAMS=$(umask 077 && mktemp)
 trap 'rm -f "$PARAMS"' EXIT
 write_params() { # write_params DEPLOY_APPS IMAGE_TAG
   DB_PASSWORD=$DB_PASSWORD JWT_SECRET=$JWT_SECRET AGMARKNET_KEY=$AGMARKNET_KEY GEMINI_KEY=$GEMINI_KEY \
-    python3 - "$PARAMS" "$1" "$2" "$LOCATION" "$ALWAYS_ON" <<'PY'
+    WEB_DOMAINS=$WEB_DOMAINS python3 - "$PARAMS" "$1" "$2" "$LOCATION" "$ALWAYS_ON" <<'PY'
 import json, os, sys
 
 path, deploy_apps, tag, location, always_on = sys.argv[1:]
@@ -85,6 +91,10 @@ values = {
     "jwtSecret": os.environ["JWT_SECRET"],
     "agmarknetKey": os.environ.get("AGMARKNET_KEY", ""),
     "geminiKey": os.environ.get("GEMINI_KEY", ""),
+    "webCustomDomains": [
+        {key: domain[key] for key in ("name", "bindingType", "certificateId") if domain.get(key)}
+        for domain in json.loads(os.environ.get("WEB_DOMAINS") or "[]")
+    ],
 }
 with open(path, "w") as out:
     json.dump({
