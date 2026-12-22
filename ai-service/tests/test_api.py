@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.rag import faiss_store
 from app.schemas import GeoPoint, QueryRequest
 
 client = TestClient(app)
@@ -142,12 +143,16 @@ def test_location_label_names_real_districts_when_unresolved(orchestrator):
 
 # --- HTTP API ---------------------------------------------------------------
 def test_health_endpoint_reports_integration_state():
+    # The service builds the index at start-up; /health never builds it.
+    store = faiss_store.get_store()
     response = client.get("/health")
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ok"
     assert body["llm_enabled"] is False
-    assert body["vector_documents"] > 0
+    assert body["agmarknet_state"] == "off"  # offline mode
+    assert body["rag_ready"] is True
+    assert body["vector_documents"] == len(store) > 0
     assert body["price_store"] is False  # no DATABASE_URL in the tests
 
 

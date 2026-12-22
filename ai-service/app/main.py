@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,7 +13,7 @@ from .config import get_settings
 from .data import agmarknet_gov, enam
 from .nlp import location as location_nlp
 from .nlp import pipeline as nlp_pipeline
-from .rag.faiss_store import get_store
+from .rag import faiss_store
 from .schemas import (
     AgentResponse,
     BuyerRecord,
@@ -37,6 +38,16 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Both run in the background, so the service answers at once and the
+    # first question usually finds the index built and the portal checked.
+    faiss_store.build_in_background()
+    agmarknet_gov.start_probe()
+    yield
+
+
 app = FastAPI(
     title="AI Agri-Market Intelligence Service",
     description=(
@@ -44,6 +55,7 @@ app = FastAPI(
         "agricultural market intelligence for Indian farmers."
     ),
     version=VERSION,
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -57,14 +69,20 @@ app.add_middleware(
 
 @app.get("/health", response_model=HealthResponse, tags=["system"])
 def health() -> HealthResponse:
-    """Liveness probe that also reports which integrations are active."""
+    """Liveness probe that also reports which integrations are active.
+
+    It never builds the retrieval index or waits for its build.
+    """
+    store = faiss_store.ready_store()
     return HealthResponse(
         version=VERSION,
         llm_enabled=settings.llm_enabled,
         tavily_enabled=settings.tavily_enabled,
         agmarknet_live=settings.agmarknet_live,
         agmarknet_paused=settings.agmarknet_live and agmarknet_gov.live_paused(),
-        vector_documents=len(get_store()),
+        agmarknet_state=agmarknet_gov.live_state() if settings.agmarknet_live else "off",
+        vector_documents=len(store) if store is not None else 0,
+        rag_ready=store is not None,
         price_store=store_enabled(),
     )
 

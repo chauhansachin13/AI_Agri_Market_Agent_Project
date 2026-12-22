@@ -62,6 +62,8 @@ class LoadSummary:
 # Download
 # --------------------------------------------------------------------------- #
 def _get_json(get, url: str, params: dict, retries: int, timeout: float) -> dict:
+    # Asks the portal itself, never through the service's reachability check:
+    # the load runs once a day and must fail loudly when the portal is down.
     last_error: Exception | None = None
     for attempt in range(retries):
         try:
@@ -72,7 +74,10 @@ def _get_json(get, url: str, params: dict, retries: int, timeout: float) -> dict
             last_error = exc
             if attempt < retries - 1:
                 time.sleep(2**attempt)
-    raise RuntimeError(f"Agmarknet request failed after {retries} tries: {last_error}")
+    # An HTTP error's text holds the request URL, and the key is in it.
+    raise RuntimeError(
+        f"Agmarknet request failed after {retries} tries: {agmarknet_gov._safe_error(last_error)}"
+    )
 
 
 def fetch_all_records(page_size: int | None = None, max_pages: int | None = None,

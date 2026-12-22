@@ -6,10 +6,14 @@ implements the safety policies the report specifies: commodity/state/district
 filtering, a record limit, a 10-second timeout with exponential-backoff retry,
 and error recovery when the API is unavailable.
 
-A network failure (refused, unreachable, timed out) is not retried, and after
-any failed call the portal is skipped for `AGMARKNET_PAUSE_SECONDS`. That
-matters because data.gov.in refuses connections from some cloud regions: one
-answer then waits a few seconds, not every answer until the gateway gives up.
+data.gov.in refuses or ignores connections from some cloud regions, so a
+farmer's request never waits to find out whether it answers. Live calls are
+made only once the portal is known to answer. Until then, and after a failure,
+the bundled dataset answers at once while one small request in the background
+(a probe) finds out; after a failure the next probe waits
+`AGMARKNET_PAUSE_SECONDS`. A network failure (refused, unreachable, timed out)
+is not retried. The daily load (`app/jobs/ingest_prices.py`) has its own
+client and always asks the portal.
 
 When no API key is configured — or the portal is down — the module falls back
 to a bundled deterministic dataset.  That keeps the system demonstrable
@@ -22,6 +26,7 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 import time
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -107,29 +112,6 @@ _AGMARKNET_STATE_NAMES: dict[str, str] = {
 _FROM_AGMARKNET_STATE = {feed: ours for ours, feed in _AGMARKNET_STATE_NAMES.items()}
 
 
-# While a pause runs, live calls are skipped and the bundled dataset answers.
-_paused_until = 0.0
-_pause_reason: str | None = None
-
-
-def live_paused() -> bool:
-    """True while live calls are skipped after a failure."""
-    return time.monotonic() < _paused_until
-
-
-def _pause_live(reason: str) -> None:
-    global _paused_until, _pause_reason
-    _paused_until = time.monotonic() + get_settings().agmarknet_pause_seconds
-    _pause_reason = reason
-
-
-def resume_live() -> None:
-    """End a pause now; a successful call and the tests use it."""
-    global _paused_until, _pause_reason
-    _paused_until = 0.0
-    _pause_reason = None
-
-
 # httpx puts the full request URL in some error messages, and the key is a
 # query parameter of that URL.
 _KEY_IN_TEXT = re.compile(r"(api-key=)[^&\s'\"]+")
@@ -140,16 +122,154 @@ def _safe_error(exc: object) -> str:
     return _KEY_IN_TEXT.sub(r"\1***", str(exc))
 
 
+class _MaskKey(logging.Filter):
+    """httpx logs every request's URL at INFO, and the key is in that URL."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            message = record.getMessage()
+        except Exception:  # a malformed record must not fail httpx's request
+            return True
+        masked = _safe_error(message)
+        if masked != message:
+            record.msg, record.args = masked, ()
+        return True
+
+
+logging.getLogger("httpx").addFilter(_MaskKey())
+
+
+# Whether data.gov.in answers from this server. Nothing is known at start-up;
+# a probe finds out in the background, and live calls are made only while up.
+UNKNOWN, UP, DOWN = "unknown", "up", "down"
+
+_lock = threading.Lock()
+_state = UNKNOWN
+# While down, no probe starts before this time.monotonic() value.
+_paused_until = 0.0
+_pause_reason: str | None = None
+_probe: threading.Thread | None = None
+
+
+def live_state() -> str:
+    """What is known about reaching the portal: "unknown", "up" or "down"."""
+    return _state
+
+
+def live_paused() -> bool:
+    """True while live calls are skipped after a failure."""
+    return _state == DOWN
+
+
+def _mark(state: str, reason: str | None = None) -> None:
+    """Set the state; down also starts the pause. The caller holds _lock."""
+    global _state, _paused_until, _pause_reason
+    _state, _pause_reason = state, reason
+    _paused_until = (
+        time.monotonic() + get_settings().agmarknet_pause_seconds if state == DOWN else 0.0
+    )
+
+
+def _pause_live(reason: str) -> None:
+    with _lock:
+        _mark(DOWN, reason)
+
+
+def resume_live() -> None:
+    """Mark the portal reachable: a live call or a probe just succeeded."""
+    with _lock:
+        _mark(UP)
+
+
+def reset_live_state() -> None:
+    """Back to the start-up state, nothing known; the tests use it."""
+    wait_for_probe()
+    with _lock:
+        _mark(UNKNOWN)
+
+
+def start_probe() -> bool:
+    """Start one background check of the portal if one is due; True if started.
+
+    One is due in live mode when no check is running and the state is unknown
+    or the pause after a failure has run out.
+    """
+    global _probe
+    if not get_settings().agmarknet_live:
+        return False
+    with _lock:
+        if _probe is not None and _probe.is_alive():
+            return False
+        if _state == UP or (_state == DOWN and time.monotonic() < _paused_until):
+            return False
+        _probe = threading.Thread(target=_run_probe, name="agmarknet-probe", daemon=True)
+        _probe.start()
+    return True
+
+
+def _run_probe() -> None:
+    """One small live request; its outcome sets the state up or down."""
+    global _probe
+    error: str | None = None
+    try:
+        # No retry: on a rate limit, retries would triple the load on the key,
+        # and the next check comes after the pause anyway.
+        _request_live(None, None, None, 1, retries=1)
+    except Exception as exc:
+        error = _safe_error(exc)
+    # The outcome and the end of the check are one step, so a request never
+    # sees the old state with no check running.
+    with _lock:
+        if error is None:
+            _mark(UP)
+        else:
+            _mark(DOWN, error)
+        _probe = None
+    if error is None:
+        logger.info("Agmarknet answered a check; live prices are on")
+    else:
+        logger.warning(
+            "Agmarknet check failed (%s); using bundled dataset, next check in %.0f s",
+            error,
+            get_settings().agmarknet_pause_seconds,
+        )
+
+
+def wait_for_probe(timeout: float | None = 30.0) -> bool:
+    """Wait for a running check to end; True when none is running."""
+    probe = _probe
+    if probe is not None:
+        probe.join(timeout)
+        return not probe.is_alive()
+    return True
+
+
+def _skip_reason() -> str | None:
+    """Why the portal is not asked now; None while it is known to answer."""
+    with _lock:
+        if _state == UP:
+            return None
+        if _state == DOWN:
+            return f"Agmarknet skipped after a recent failure ({_pause_reason})"
+    return "Agmarknet not checked yet from this server; checking in the background"
+
+
 def _request_live(
     commodity: str | None,
     state: str | None,
     district: str | None,
     limit: int,
+    retries: int | None = None,
 ) -> list[dict]:
-    """Authenticated REST call with exponential-backoff retry."""
+    """Authenticated REST call with exponential-backoff retry.
+
+    ``retries`` is the number of tries for an HTTP error status, by default
+    `HTTP_MAX_RETRIES`.
+    """
     import httpx
 
     settings = get_settings()
+    retries = settings.http_max_retries if retries is None else retries
     params: dict[str, object] = {
         "api-key": settings.agmarknet_api_key,
         "format": "json",
@@ -169,7 +289,7 @@ def _request_live(
     )
     last_error: Exception | None = None
 
-    for attempt in range(settings.http_max_retries):
+    for attempt in range(retries):
         try:
             response = httpx.get(url, params=params, timeout=timeout)
             response.raise_for_status()
@@ -181,7 +301,7 @@ def _request_live(
             raise RuntimeError(f"Agmarknet request failed: {_safe_error(exc)}") from None
         except Exception as exc:  # an HTTP error status or a body that is not JSON
             last_error = exc
-            if attempt < settings.http_max_retries - 1:
+            if attempt < retries - 1:
                 time.sleep(2**attempt)  # 1s, 2s, 4s
 
     raise RuntimeError(f"Agmarknet request failed: {_safe_error(last_error)}")
@@ -193,13 +313,19 @@ def fetch_prices(
     district: str | None = None,
     limit: int | None = None,
 ) -> FetchResult:
-    """Fetch current mandi prices, falling back to the bundled dataset."""
+    """Fetch current mandi prices, falling back to the bundled dataset.
+
+    The portal is asked only while it is known to answer. Otherwise the
+    bundled dataset answers at once, and a background check starts if due.
+    """
     settings = get_settings()
     limit = limit or settings.agmarknet_record_limit
     error = None if settings.offline_mode else "AGMARKNET_API_KEY not configured"
+    skipped = _skip_reason() if settings.agmarknet_live else None
 
-    if settings.agmarknet_live and live_paused():
-        error = f"Agmarknet skipped after a recent failure ({_pause_reason})"
+    if skipped:
+        error = skipped
+        start_probe()
     elif settings.agmarknet_live:
         try:
             raw = _request_live(commodity, state, district, limit)
@@ -207,7 +333,7 @@ def fetch_prices(
             error = _safe_error(exc)
             _pause_live(error)
             logger.warning(
-                "Agmarknet unavailable (%s); using bundled dataset, live calls paused for %.0f s",
+                "Agmarknet unavailable (%s); using bundled dataset, next check in %.0f s",
                 error,
                 settings.agmarknet_pause_seconds,
             )

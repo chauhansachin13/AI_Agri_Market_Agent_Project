@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -120,6 +121,10 @@ class VectorStore:
         self._by_commodity: dict[str, list[int]] = {}
         self._by_group: dict[str, list[int]] = {}
         self._general: list[int] = []
+        # Questions add a district's history while others search. A batch's
+        # positions are worked out and filled in under this lock, so two
+        # batches never share positions and a search never sees half a batch.
+        self._lock = threading.RLock()
 
     # --- construction -------------------------------------------------------
 
@@ -127,25 +132,26 @@ class VectorStore:
         if not documents:
             return
         vectors = self._encoder.encode([d.text for d in documents])
-        for offset, document in enumerate(documents, start=len(self._documents)):
-            meta = document.metadata
-            crops = list(meta.get("crops") or ())
-            if meta.get("commodity") and meta["commodity"] not in crops:
-                crops.append(meta["commodity"])
-            groups = list(meta.get("groups") or ())
-            for crop in crops:
-                self._by_commodity.setdefault(crop, []).append(offset)
-            for group in groups:
-                self._by_group.setdefault(group, []).append(offset)
-            if not crops and not groups:
-                self._general.append(offset)
-            if meta.get("id"):
-                self._ids[meta["id"]] = offset
-            wordings = dict.fromkeys([document.text, *document.texts.values()])
-            self._lexical.add(offset, [w for w in wordings if w], meta.get("keywords", ""))
-        self._documents.extend(documents)
-        self._vectors.extend(vectors)
-        self._faiss_index = None  # invalidate; rebuilt lazily on next search
+        with self._lock:
+            for offset, document in enumerate(documents, start=len(self._documents)):
+                meta = document.metadata
+                crops = list(meta.get("crops") or ())
+                if meta.get("commodity") and meta["commodity"] not in crops:
+                    crops.append(meta["commodity"])
+                groups = list(meta.get("groups") or ())
+                for crop in crops:
+                    self._by_commodity.setdefault(crop, []).append(offset)
+                for group in groups:
+                    self._by_group.setdefault(group, []).append(offset)
+                if not crops and not groups:
+                    self._general.append(offset)
+                if meta.get("id"):
+                    self._ids[meta["id"]] = offset
+                wordings = dict.fromkeys([document.text, *document.texts.values()])
+                self._lexical.add(offset, [w for w in wordings if w], meta.get("keywords", ""))
+            self._documents.extend(documents)
+            self._vectors.extend(vectors)
+            self._faiss_index = None  # invalidate; rebuilt lazily on next search
 
     def _build_faiss(self):  # pragma: no cover - optional dependency
         try:
@@ -162,8 +168,9 @@ class VectorStore:
         return index
 
     def by_id(self, card_id: str) -> Document | None:
-        index = self._ids.get(card_id)
-        return self._documents[index] if index is not None else None
+        with self._lock:
+            index = self._ids.get(card_id)
+            return self._documents[index] if index is not None else None
 
     def knows(self, word: str) -> bool:
         """True when a (stemmed) word appears anywhere in the corpus."""
@@ -256,26 +263,27 @@ class VectorStore:
         support price or a season cannot answer a question that names no crop.
         """
         crop = BY_COMMODITY.get(commodity) if commodity else None
-        pool = []
-        for index in self._eligible(commodity):
-            meta = self._documents[index].metadata
-            if meta.get("type") not in KNOWLEDGE_TYPES:
-                continue
-            if commodity is None and meta.get("type") != "market_note":
-                continue
-            pool.append(index)
+        with self._lock:
+            pool = []
+            for index in self._eligible(commodity):
+                meta = self._documents[index].metadata
+                if meta.get("type") not in KNOWLEDGE_TYPES:
+                    continue
+                if commodity is None and meta.get("type") != "market_note":
+                    continue
+                pool.append(index)
 
-        hits: list[SearchHit] = []
-        for index, (score, coverage, matched) in self._hybrid(query, pool, mode).items():
-            meta = self._documents[index].metadata
-            specific = bool(commodity) and commodity in (meta.get("crops") or ())
-            if specific:
-                score += CROP_BOOST
-            elif crop is not None and crop.group in (meta.get("groups") or ()):
-                score += GROUP_BOOST
-            on_topic = bool(topic) and meta.get("topic") == topic
-            tier = (2 if specific else 1) if on_topic else 0
-            hits.append(SearchHit(self._documents[index], score, coverage, matched, tier))
+            hits: list[SearchHit] = []
+            for index, (score, coverage, matched) in self._hybrid(query, pool, mode).items():
+                meta = self._documents[index].metadata
+                specific = bool(commodity) and commodity in (meta.get("crops") or ())
+                if specific:
+                    score += CROP_BOOST
+                elif crop is not None and crop.group in (meta.get("groups") or ()):
+                    score += GROUP_BOOST
+                on_topic = bool(topic) and meta.get("topic") == topic
+                tier = (2 if specific else 1) if on_topic else 0
+                hits.append(SearchHit(self._documents[index], score, coverage, matched, tier))
         hits.sort(key=lambda hit: (hit.tier, hit.score), reverse=True)
         return hits[:limit] if limit else hits
 
@@ -353,36 +361,37 @@ class VectorStore:
         records. Called with a query and nothing else, this is plain hybrid
         search over every document.
         """
-        if not self._documents:
-            return []
+        with self._lock:
+            if not self._documents:
+                return []
 
-        k = min(k or get_settings().rag_top_k, len(self._documents))
-        if knowledge_query is None and not (commodity or state or district or topic):
-            return self._plain(query, k)
+            k = min(k or get_settings().rag_top_k, len(self._documents))
+            if knowledge_query is None and not (commodity or state or district or topic):
+                return self._plain(query, k)
 
-        question = knowledge_query or query
-        cards = self.search_knowledge(question, commodity=commodity, topic=topic)
-        hits: list[SearchHit] = []
+            question = knowledge_query or query
+            cards = self.search_knowledge(question, commodity=commodity, topic=topic)
+            hits: list[SearchHit] = []
 
-        def take(hit: SearchHit) -> None:
-            if len(hits) < k and all(hit.document is not chosen.document for chosen in hits):
-                hits.append(hit)
+            def take(hit: SearchHit) -> None:
+                if len(hits) < k and all(hit.document is not chosen.document for chosen in hits):
+                    hits.append(hit)
 
-        if topic:
-            for hit in [h for h in cards if h.tier][:2]:
-                take(hit)
-        if commodity:
-            for hit in cards:
-                if hit.document.kind == "seasonal_summary":
+            if topic:
+                for hit in [h for h in cards if h.tier][:2]:
                     take(hit)
-                    break
-            wanted = 3 if intent != "buyer_search" or not topic else 2
-            for hit in self._price_history(query, commodity, state, district, wanted):
-                take(hit)
-        for hit in cards:
-            if hit.document.kind == "market_note" and hit.coverage >= GUIDE_FLOOR:
-                take(hit)
-        return hits
+            if commodity:
+                for hit in cards:
+                    if hit.document.kind == "seasonal_summary":
+                        take(hit)
+                        break
+                wanted = 3 if intent != "buyer_search" or not topic else 2
+                for hit in self._price_history(query, commodity, state, district, wanted):
+                    take(hit)
+            for hit in cards:
+                if hit.document.kind == "market_note" and hit.coverage >= GUIDE_FLOOR:
+                    take(hit)
+            return hits
 
     def _plain(self, query: str, k: int) -> list[SearchHit]:
         """Hybrid search over every document, with no knowledge of crop or place."""
@@ -405,17 +414,20 @@ class VectorStore:
         the number of documents added.
         """
         key = (commodity, district)
-        if key in self._histories:
-            return 0
-        self._histories.add(key)
-        if any(
-            self._documents[i].metadata.get("district") == district
-            for i in self._by_commodity.get(commodity, [])
-        ):
-            return 0
+        with self._lock:  # claimed at once, so two first questions load it once
+            if key in self._histories:
+                return 0
+            self._histories.add(key)
+            if any(
+                self._documents[i].metadata.get("district") == district
+                for i in self._by_commodity.get(commodity, [])
+            ):
+                return 0
         from ..data import agmarknet_gov
         from .corpus import DEFAULT_HISTORY_DAYS, price_documents
 
+        # Loaded outside the lock: it may query the database, and a slow query
+        # must not hold up every other question's search.
         records = agmarknet_gov.fetch_price_history(
             commodity=commodity, state=state, district=district, days=DEFAULT_HISTORY_DAYS
         )
@@ -458,21 +470,19 @@ class VectorStore:
 
 
 _store: VectorStore | None = None
+# Held while the store is built: the build runs once, and a question that
+# arrives meanwhile waits for the whole store instead of seeing part of it.
+_build_lock = threading.Lock()
 
 
-def get_store() -> VectorStore:
-    """Return the process-wide store, building the corpus on first access."""
-    global _store
-    if _store is not None:
-        return _store
-
-    _store = VectorStore()
-    loaded = _store.load()
+def _build_store() -> VectorStore:
+    store = VectorStore()
+    loaded = store.load()
     if loaded == 0:
         from .corpus import build_default_corpus
 
         documents = build_default_corpus()
-        _store.add(documents)
+        store.add(documents)
         logger.info("Built default RAG corpus: %d documents", len(documents))
     else:
         # A corpus saved by an earlier version, or one holding only price
@@ -480,18 +490,49 @@ def get_store() -> VectorStore:
         from .knowledge import documents as knowledge_documents
 
         missing = [
-            doc for doc in knowledge_documents() if _store.by_id(doc.metadata["id"]) is None
+            doc for doc in knowledge_documents() if store.by_id(doc.metadata["id"]) is None
         ]
-        _store.add(missing)
+        store.add(missing)
         logger.info(
             "Loaded RAG corpus from disk: %d documents, %d knowledge cards added",
             loaded, len(missing),
         )
+    return store
 
+
+def get_store() -> VectorStore:
+    """Return the process-wide store, building it or waiting for its build."""
+    global _store
+    store = _store
+    if store is None:
+        with _build_lock:
+            if _store is None:
+                _store = _build_store()  # published only once complete
+            store = _store
+    return store
+
+
+def ready_store() -> VectorStore | None:
+    """The store if it is built; never builds it and never waits."""
     return _store
+
+
+def build_in_background() -> threading.Thread:
+    """Build the store in a thread, so the first question finds it ready."""
+    thread = threading.Thread(target=_build_quietly, name="rag-store-build", daemon=True)
+    thread.start()
+    return thread
+
+
+def _build_quietly() -> None:
+    try:
+        get_store()
+    except Exception:
+        logger.exception("Building the RAG corpus failed; the next question will try again")
 
 
 def reset_store() -> None:
     """Drop the cached store — used by the test suite."""
     global _store
-    _store = None
+    with _build_lock:
+        _store = None

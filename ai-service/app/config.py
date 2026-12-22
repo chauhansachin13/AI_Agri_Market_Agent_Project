@@ -69,8 +69,9 @@ class Settings:
     # A portal that refuses or ignores the connection shows it at connect time,
     # so connecting gets a shorter limit than reading the answer.
     http_connect_timeout_seconds: float = 3.0
-    # After a live price call fails, the portal is skipped for this long, so a
-    # blocked API delays one answer instead of every answer.
+    # After a live price call or a check of the portal fails, the next check
+    # waits this long, so a blocked portal is not asked again and again.
+    # Answers use the bundled dataset meanwhile.
     agmarknet_pause_seconds: float = 600.0
     agmarknet_record_limit: int = 50
     # Locating a farmer by IP sends the address to a third party: opt-in only.

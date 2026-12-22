@@ -325,9 +325,15 @@ class HealthResponse(BaseModel):
     llm_enabled: bool
     tavily_enabled: bool
     agmarknet_live: bool
-    # A live price call failed recently, so the bundled dataset is answering.
+    # A live price call or check failed, so the bundled dataset is answering
+    # until a later check gets through (agmarknet_state "down").
     agmarknet_paused: bool = False
+    # Whether data.gov.in answers from this server: "off" (no key, or offline
+    # mode), "unknown" (not checked yet), "up" or "down".
+    agmarknet_state: Literal["off", "unknown", "up", "down"] = "off"
+    # 0 until the retrieval index, built in the background at start-up, is ready.
     vector_documents: int
+    rag_ready: bool = False
     # DATABASE_URL is set. Whether it is reachable, and what it holds, is
     # GET /data/status: the health probe stays free of database calls.
     price_store: bool = False
