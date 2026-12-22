@@ -1,9 +1,12 @@
 import './setup-env.js';
 
+import http from 'node:http';
+
 import express from 'express';
 
 import { createApp } from '../src/app.js';
 import { resetCatalog } from '../src/routes/catalog.js';
+import { resetLanguages } from '../src/routes/queries.js';
 import { invalidateCache } from '../src/services/mandiCache.js';
 import { resetMarketplace } from '../src/store/marketplace.js';
 import { resetAlertStore } from '../src/store/alerts.js';
@@ -37,14 +40,30 @@ export async function stopTestServer() {
  * The gateway's job is routing, caching, persistence and auth — not inference.
  * Pointing it at a stub that speaks the Section 4.7 schema tests exactly that,
  * without needing the Python service running. `calls` records what the gateway
- * forwarded, so the tests can assert on it.
+ * forwarded, so the tests can assert on it. A path added to `failing` answers
+ * 503 until it is removed, `delayMs` holds every answer that long, and
+ * `prices`, when set, decides what /mandi/prices returns for a query (null
+ * for a 500), or gives a promise of it to hold that answer back.
  */
 export async function startStubAiService({ failWith } = {}) {
   const calls = [];
+  const failing = new Set();
+  const stub = { calls, failing, delayMs: 0, prices: null };
   const app = express();
   app.use(express.json());
+  app.use(async (req, res, next) => {
+    if (stub.delayMs) await new Promise((resolve) => setTimeout(resolve, stub.delayMs));
+    if (!failing.has(req.path)) return next();
+    calls.push({ path: req.path, query: req.query, failed: true });
+    return res.status(503).json({ detail: 'stub unavailable' });
+  });
 
   app.get('/health', (_req, res) => res.json({ status: 'ok', version: 'stub' }));
+
+  app.get('/languages', (_req, res) => {
+    calls.push({ path: '/languages' });
+    res.json(STUB_LANGUAGES);
+  });
 
   app.post('/agent/query', (req, res) => {
     calls.push({ path: '/agent/query', body: req.body });
@@ -108,9 +127,14 @@ export async function startStubAiService({ failWith } = {}) {
     });
   });
 
-  app.get('/mandi/prices', (req, res) => {
+  app.get('/mandi/prices', async (req, res) => {
     calls.push({ path: '/mandi/prices', query: req.query });
-    res.json([
+    if (stub.prices) {
+      const records = await stub.prices(req.query);
+      if (records === null) return res.status(500).json({ detail: 'stub failure' });
+      return res.json(records);
+    }
+    return res.json([
       {
         state: 'Bihar',
         district: 'Patna',
@@ -195,8 +219,33 @@ export async function startStubAiService({ failWith } = {}) {
   });
 
   process.env.AI_SERVICE_URL = `http://127.0.0.1:${stubServer.address().port}`;
-  return { calls, url: process.env.AI_SERVICE_URL };
+  stub.url = process.env.AI_SERVICE_URL;
+  return stub;
 }
+
+/** What the stub's /languages answers, in the AI service's shape. */
+export const STUB_LANGUAGES = {
+  languages: [
+    {
+      code: 'hi',
+      name: 'हिन्दी',
+      english_name: 'Hindi',
+      script: 'Devanagari',
+      speech_tag: 'hi-IN',
+      has_templates: true,
+    },
+    {
+      code: 'en',
+      name: 'English',
+      english_name: 'English',
+      script: 'Latin',
+      speech_tag: 'en-IN',
+      has_templates: true,
+    },
+  ],
+  default: 'hi',
+  neural_translation: false,
+};
 
 export async function stopStubAiService() {
   if (stubServer) {
@@ -211,6 +260,7 @@ export function resetStore() {
   resetMarketplace();
   invalidateCache();
   resetCatalog();
+  resetLanguages();
 }
 
 export async function api(path, { method = 'GET', body, token } = {}) {
@@ -232,6 +282,29 @@ export async function api(path, { method = 'GET', body, token } = {}) {
     data = text;
   }
   return { status: response.status, headers: response.headers, data };
+}
+
+/**
+ * A request exactly as given: the path is not normalised, no Accept-Encoding
+ * is added and the body is returned undecoded, which fetch would not allow.
+ */
+export function raw(path, { method = 'GET', headers = {} } = {}) {
+  const { hostname, port } = new URL(baseUrl);
+  return new Promise((resolve, reject) => {
+    const request = http.request({ hostname, port, path, method, headers }, (response) => {
+      const chunks = [];
+      response.on('data', (chunk) => chunks.push(chunk));
+      response.on('end', () =>
+        resolve({
+          status: response.statusCode,
+          headers: response.headers,
+          body: Buffer.concat(chunks),
+        }),
+      );
+    });
+    request.on('error', reject);
+    request.end();
+  });
 }
 
 export const validFarmer = {

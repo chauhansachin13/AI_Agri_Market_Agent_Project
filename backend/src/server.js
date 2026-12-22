@@ -1,6 +1,7 @@
 import { createApp } from './app.js';
 import { config } from './config/index.js';
 import { connectDatabase, disconnectDatabase } from './config/db.js';
+import { wakeAiService } from './services/aiClient.js';
 
 async function start() {
   await connectDatabase();
@@ -9,6 +10,8 @@ async function start() {
   const server = app.listen(config.port, () => {
     console.log(`[server] listening on port ${config.port} (${config.nodeEnv})`);
     console.log(`[server] AI service at ${config.aiServiceUrl}`);
+    // Not awaited: the AI service starts up while the first page loads.
+    wakeAiService();
   });
 
   const shutdown = async (signal) => {

@@ -11,7 +11,7 @@ import {
   updateAlert,
 } from '../store/alerts.js';
 import { fetchMandiPrices } from '../services/aiClient.js';
-import { withCache } from '../services/mandiCache.js';
+import { priceTtl, withCache } from '../services/mandiCache.js';
 
 export const alertsRouter = Router();
 
@@ -66,7 +66,9 @@ alertsRouter.post(
 
     for (const alert of alerts) {
       const params = { crop: alert.crop, state: alert.state, district: alert.district, limit: 50 };
-      const { value: records } = await withCache('prices', params, () => fetchMandiPrices(params));
+      const { value: records } = await withCache('prices', params, () => fetchMandiPrices(params), {
+        ttlMs: priceTtl,
+      });
 
       if (!records?.length) {
         await updateAlert(alert.id, { lastCheckedAt: new Date() });

@@ -17,7 +17,7 @@ vi.mock('../services/api.js', () => ({
       crops: [{ commodity: 'Onion', group: 'vegetable', labels: { en: 'Onion', hi: 'प्याज' } }],
       states: [],
     }),
-  mandiPrices: vi.fn(),
+  todayRates: vi.fn(),
 }));
 
 const day = (rainfall_mm, max_temp_c = 30) => ({ day: '2026-12-01', rainfall_mm, max_temp_c, min_temp_c: 18 });
@@ -64,7 +64,7 @@ describe('TodayPrices', () => {
     sessionStorage.clear();
     localStorage.clear();
     resetCatalogCache();
-    api.mandiPrices.mockReset();
+    api.todayRates.mockReset();
   });
 
   const renderPrices = () =>
@@ -76,18 +76,17 @@ describe('TodayPrices', () => {
       </MemoryRouter>,
     );
 
+  const onion = (extra = {}) => ({
+    commodity: 'Onion',
+    price: 1470,
+    market: 'Sahebganj',
+    district: 'Patna',
+    live: false,
+    ...extra,
+  });
+
   it('lists the best rate per crop with its price per kilo', async () => {
-    api.mandiPrices.mockImplementation(({ crop }) =>
-      Promise.resolve({
-        records:
-          crop === 'Onion'
-            ? [
-                { modal_price: 1400, market: 'Biharsharif', source: 'sample' },
-                { modal_price: 1470, market: 'Sahebganj', source: 'sample' },
-              ]
-            : [],
-      }),
-    );
+    api.todayRates.mockResolvedValue({ state: 'Bihar', district: null, rows: [onion()] });
     renderPrices();
     expect(await screen.findByText('₹1,470')).toBeInTheDocument();
     expect(screen.getByText('₹14.70/किलो')).toBeInTheDocument();
@@ -97,19 +96,75 @@ describe('TodayPrices', () => {
     expect(screen.getByRole('link', { name: /प्याज/ })).toHaveAttribute('href', '/dashboard?crop=Onion');
   });
 
+  it('asks the gateway once for every crop, not once per crop', async () => {
+    api.todayRates.mockResolvedValue({
+      state: 'Bihar',
+      district: null,
+      rows: [onion(), onion({ commodity: 'Potato', price: 900, market: 'Biharsharif' })],
+    });
+    renderPrices();
+    expect(await screen.findByText('₹900')).toBeInTheDocument();
+    expect(api.todayRates).toHaveBeenCalledTimes(1);
+    expect(api.todayRates).toHaveBeenCalledWith({ state: 'Bihar', district: null });
+  });
+
+  it('shows a partial answer but asks again on the next visit', async () => {
+    api.todayRates.mockResolvedValue({ state: 'Bihar', district: null, rows: [onion()], partial: true });
+    renderPrices();
+    expect(await screen.findByText('₹1,470')).toBeInTheDocument();
+    expect(sessionStorage.getItem('agri.todayRates')).toBeNull();
+  });
+
   it('shows nothing rather than a made-up rate when prices cannot be fetched', async () => {
-    api.mandiPrices.mockRejectedValue(new Error('offline'));
+    api.todayRates.mockRejectedValue(new Error('offline'));
+    const { container } = renderPrices();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('shows nothing when no crop has a price today', async () => {
+    api.todayRates.mockResolvedValue({ state: 'Bihar', district: null, rows: [] });
     const { container } = renderPrices();
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(container).toBeEmptyDOMElement();
   });
 
   it('does not call live figures reference data', async () => {
-    api.mandiPrices.mockResolvedValue({
-      records: [{ modal_price: 1470, market: 'Sahebganj', source: 'agmarknet' }],
-    });
+    api.todayRates.mockResolvedValue({ state: 'Bihar', district: null, rows: [onion({ live: true })] });
     renderPrices();
     expect((await screen.findAllByText('₹1,470')).length).toBeGreaterThan(0);
     expect(screen.queryByText('संदर्भ डेटा')).not.toBeInTheDocument();
+  });
+
+  it("calls the service worker's kept copy reference data, and asks again next time", async () => {
+    api.todayRates.mockResolvedValue({
+      state: 'Bihar',
+      district: null,
+      rows: [onion({ live: true })],
+      fromCache: true,
+    });
+    const first = renderPrices();
+    expect(await screen.findByText('₹1,470')).toBeInTheDocument();
+    // Live when it was kept, but it may be days old now.
+    expect(screen.getByText('संदर्भ डेटा')).toBeInTheDocument();
+    first.unmount();
+
+    api.todayRates.mockResolvedValue({ state: 'Bihar', district: null, rows: [onion({ live: true, price: 1500 })] });
+    renderPrices();
+    expect(await screen.findByText('₹1,500')).toBeInTheDocument();
+    expect(screen.queryByText('संदर्भ डेटा')).not.toBeInTheDocument();
+    expect(api.todayRates).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the rates for this tab, so opening home again asks for nothing', async () => {
+    api.todayRates.mockResolvedValue({ state: 'Bihar', district: null, rows: [onion()] });
+    const first = renderPrices();
+    expect(await screen.findByText('₹1,470')).toBeInTheDocument();
+    first.unmount();
+
+    renderPrices();
+    // Straight from the tab's copy: no skeleton, no second request.
+    expect(screen.getByText('₹1,470')).toBeInTheDocument();
+    expect(api.todayRates).toHaveBeenCalledTimes(1);
   });
 });

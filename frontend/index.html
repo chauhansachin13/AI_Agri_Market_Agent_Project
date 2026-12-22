@@ -12,9 +12,33 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon.svg" />
     <title>Agri Market Intelligence | मंडी भाव सहायक</title>
+    <!-- Never a blank screen: the app's bar and grey cards until the first render replaces #root. -->
+    <style>
+      #boot{min-height:100vh;background:#f2f4f7}
+      #boot header{background:#1e3a5f;color:#fff}
+      #boot nav{display:flex;align-items:center;gap:10px;height:56px;padding:0 16px;font-size:1.05rem}
+      #boot b{font-weight:600}
+      #boot nav span{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:8px;background:rgb(255 255 255/.15)}
+      #boot main{max-width:72rem;margin:0 auto;padding:16px}
+      #boot p{margin-bottom:16px;text-align:center;font-size:.875rem;color:#67768a}
+      #boot i{display:block;height:12rem;margin-bottom:16px;border-radius:16px;background:#e5eaef}
+      @media (min-width:640px){#boot nav{padding:0 24px}#boot main{padding:24px}}
+      @media (min-width:1024px){#boot{padding-left:80px}#boot:before{content:"";display:block;height:64px;border-bottom:1px solid rgb(18 26 38/.1);background:#fff}#boot header{position:fixed;inset:0 auto 0 0;width:80px;background:#172e4c}#boot nav{justify-content:center;height:64px;padding:0}#boot nav span{width:36px;height:36px}#boot b{display:none}#boot main{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}#boot p{grid-column:1/-1}}
+      @media (min-width:1280px){#boot{padding-left:240px}#boot header{width:240px}#boot nav{justify-content:flex-start;padding:0 20px}#boot b{display:block}}
+      @media (prefers-color-scheme:dark){#boot{background:#0e151f}#boot header{background:#0b1626;border-bottom:1px solid rgb(255 255 255/.1)}#boot:before{border-color:rgb(255 255 255/.1);background:#182230}#boot p{color:#93a1b1}#boot i{background:#1b2533}}
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div id="boot">
+      <header><nav>
+        <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-9M12 12C12 7.5 8.5 5 4 5c0 4.5 3.5 7 8 7zM12 14c0-4 3-6.5 7.5-6.5 0 4-3 6.5-7.5 6.5z"/></svg></span>
+        <b lang="hi">मंडी सहायक</b>
+      </nav></header>
+      <main>
+        <p role="status">लोड हो रहा है… · <span lang="en">Loading…</span></p>
+        <i></i><i></i><i></i>
+      </main>
+    </div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

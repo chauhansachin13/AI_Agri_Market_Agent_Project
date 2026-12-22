@@ -151,10 +151,29 @@ queriesRouter.get(
   }),
 );
 
+// The language list only changes when the AI service is redeployed, so one
+// copy per gateway process is enough. Requests that arrive together share one
+// fetch, and a failed fetch is not remembered.
+let languages = null;
+
 /** The languages the assistant can answer in (§6.3). */
 queriesRouter.get(
   '/languages',
   asyncRoute(async (_req, res) => {
-    res.json(await fetchLanguages());
+    if (!languages) {
+      const pending = fetchLanguages().catch((error) => {
+        if (languages === pending) languages = null;
+        throw error;
+      });
+      languages = pending;
+    }
+    const body = await languages;
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.json(body);
   }),
 );
+
+/** Test hook: forget the cached language list. */
+export function resetLanguages() {
+  languages = null;
+}

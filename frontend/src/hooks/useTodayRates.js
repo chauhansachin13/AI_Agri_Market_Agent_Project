@@ -7,13 +7,16 @@ import * as api from '../services/api.js';
  * first. Real figures only: `null` while loading, `[]` when nothing could be
  * fetched (so nothing is shown, never an invented rate), and each row says
  * whether it is live and which district it is from.
+ *
+ * The gateway picks the rows (GET /api/mandis/today) from its own cache, in
+ * one request: asking for each crop from here took up to a dozen requests,
+ * each waiting on the price source.
  */
+// The crops the gateway answers for when none are named, in this order.
 export const STAPLES = ['Onion', 'Potato', 'Tomato', 'Wheat', 'Paddy(Dhan)(Common)', 'Maize'];
 
 const CACHE_KEY = 'agri.todayRates';
 const CACHE_MS = 10 * 60 * 1000;
-
-const isLive = (record) => record.source === 'agmarknet';
 
 function readCache(state, district) {
   try {
@@ -43,34 +46,14 @@ function writeCache(state, district, rows) {
   }
 }
 
-const recordsOf = (request) => request.then((result) => result?.records || []).catch(() => []);
-
-/**
- * The best record for one crop: the district's own mandis first. When the
- * district has no live price today, the state's best live one is worth more
- * than reference data for the district.
- */
-async function bestFor(crop, state, district) {
-  let records = district ? await recordsOf(api.mandiPrices({ crop, state, district, limit: 12 })) : [];
-  if (!records.some(isLive)) {
-    const statewide = await recordsOf(api.mandiPrices({ crop, state, limit: 12 }));
-    if (statewide.some(isLive) || !records.length) records = statewide;
-  }
-  if (!records.length) return null;
-  const pool = records.some(isLive) ? records.filter(isLive) : records;
-  const best = pool.reduce((a, b) => (b.modal_price > a.modal_price ? b : a));
-  return {
-    commodity: crop,
-    price: best.modal_price,
-    market: best.market,
-    district: best.district,
-    live: isLive(best),
-  };
-}
-
 async function fetchRates(state, district) {
-  const rows = await Promise.all(STAPLES.map((crop) => bestFor(crop, state, district)));
-  return rows.filter(Boolean);
+  const result = await api.todayRates({ state, district });
+  const rows = Array.isArray(result?.rows) ? result.rows : [];
+  // The worker's copy from an earlier visit may be days old: never shown as
+  // live, and not kept for the tab, so the next visit asks again.
+  if (result?.fromCache) return { rows: rows.map((row) => ({ ...row, live: false })), keep: false };
+  // A partial answer (some crops missing) is shown, but asked for again next time.
+  return { rows, keep: !result?.partial };
 }
 
 export default function useTodayRates(state, district = null) {
@@ -85,10 +68,10 @@ export default function useTodayRates(state, district = null) {
     let active = true;
     setRows(null);
     fetchRates(state, district)
-      .then((fetched) => {
+      .then(({ rows: fetched, keep }) => {
         if (!active) return;
         setRows(fetched);
-        if (fetched.length) writeCache(state, district, fetched);
+        if (keep && fetched.length) writeCache(state, district, fetched);
       })
       .catch(() => active && setRows([]));
     return () => {

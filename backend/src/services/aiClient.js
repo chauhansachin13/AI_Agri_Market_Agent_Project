@@ -4,6 +4,11 @@ import { config } from '../config/index.js';
 
 let cached = { url: null, instance: null };
 
+// When the AI service was last asked anything, and last woken: see wakeIfIdle.
+let lastCallAt = 0;
+let lastWakeAt = 0;
+let wakeFailureLogged = false;
+
 /**
  * The axios instance, rebuilt if the target URL changes.
  *
@@ -24,7 +29,7 @@ function normaliseServiceUrl(value) {
   return `${local ? 'http' : 'https'}://${value}`;
 }
 
-function client() {
+function instance() {
   const url = normaliseServiceUrl(process.env.AI_SERVICE_URL || config.aiServiceUrl);
   if (cached.url !== url) {
     cached = {
@@ -37,6 +42,12 @@ function client() {
     };
   }
   return cached.instance;
+}
+
+/** The instance for a real request, which also counts as the service being in use. */
+function client() {
+  lastCallAt = Date.now();
+  return instance();
 }
 
 /** A readable message from a FastAPI error body, whatever its shape. */
@@ -123,6 +134,49 @@ export async function health() {
   } catch (error) {
     return { reachable: false, error: error.message };
   }
+}
+
+// An idle AI service may have been stopped, and its first request then waits
+// for it to start. Waking it as a visitor arrives starts that wait before
+// their first question instead of during it.
+const WAKE_IDLE_MS = 4 * 60 * 1000;
+const WAKE_GAP_MS = 60 * 1000;
+
+/**
+ * Ask the AI service for its language list, the cheapest thing it serves.
+ * The returned promise never rejects, so callers do not await it: a failure
+ * is logged once, then not again until a wake succeeds. /health is not used
+ * because it builds the knowledge-base index.
+ */
+export function wakeAiService(now = Date.now()) {
+  lastWakeAt = now;
+  return instance()
+    .get('/languages')
+    .then(() => {
+      lastCallAt = Date.now();
+      wakeFailureLogged = false;
+    })
+    .catch((error) => {
+      if (wakeFailureLogged) return;
+      wakeFailureLogged = true;
+      console.warn(`[ai] could not wake the AI service: ${error.message}`);
+    });
+}
+
+/**
+ * Wake the AI service if nothing has asked it anything for about 4 minutes,
+ * at most once a minute. Returns the wake request when one is sent, else null.
+ */
+export function wakeIfIdle(now = Date.now()) {
+  if (now - lastCallAt < WAKE_IDLE_MS || now - lastWakeAt < WAKE_GAP_MS) return null;
+  return wakeAiService(now);
+}
+
+/** Test hook: forget every call and wake so far. */
+export function resetWakeState() {
+  lastCallAt = 0;
+  lastWakeAt = 0;
+  wakeFailureLogged = false;
 }
 
 export { normaliseServiceUrl };

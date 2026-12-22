@@ -57,8 +57,28 @@ export const queryHistory = (limit = 20) =>
 // --- catalog ----------------------------------------------------------------
 export const catalog = () => client.get('/catalog').then((r) => r.data);
 
+// When the network is slow or failing, the service worker answers with the
+// last good copy and marks it (public/sw.js). Such figures may be days old, so
+// the answers the home screen shows as today's say so with `fromCache: true`.
+const markCopy = (response) =>
+  response.headers.get('x-from-cache') === 'true'
+    ? { ...response.data, fromCache: true }
+    : response.data;
+
 // --- market data ------------------------------------------------------------
 export const mandiPrices = (params) => client.get('/mandis', { params }).then((r) => r.data);
+// Today's best rate for each staple crop, picked by the gateway in one call:
+// { state, district, rows: [{ commodity, price, market, district, live }] }.
+// The gateway sends no-store when some crops were missing or late: such an
+// answer is shown but marked `partial`, so it is not kept for the tab.
+export const todayRates = ({ state, district }) =>
+  client
+    .get('/mandis/today', { params: { state, district: district || undefined } })
+    .then((response) =>
+      /no-store/i.test(response.headers.get('cache-control') || '')
+        ? { ...markCopy(response), partial: true }
+        : markCopy(response),
+    );
 export const mandiBuyers = (params) => client.get('/mandis/buyers', { params }).then((r) => r.data);
 export const priceTrend = (params) => client.get('/prices/trend', { params }).then((r) => r.data);
 export const priceSeries = (params) => client.get('/prices/series', { params }).then((r) => r.data);
@@ -67,8 +87,21 @@ export const priceSeries = (params) => client.get('/prices/series', { params }).
 export const priceForecast = (params) =>
   client.get('/prices/forecast', { params }).then((r) => r.data);
 export const weatherOutlook = (params) =>
-  client.get('/prices/weather', { params }).then((r) => r.data);
-export const supportedLanguages = () => client.get('/queries/languages').then((r) => r.data);
+  client.get('/prices/weather', { params }).then(markCopy);
+
+// Every language picker on screen (the phone's bar, the wide screen's bar, the
+// menu) asks for this list, so they share one request per page load. A failed
+// request is not kept, so a picker opened later can try again.
+let languagesRequest = null;
+export function supportedLanguages() {
+  if (!languagesRequest) {
+    languagesRequest = client.get('/queries/languages').then((r) => r.data);
+    languagesRequest.catch(() => {
+      languagesRequest = null;
+    });
+  }
+  return languagesRequest;
+}
 
 // --- marketplace (§6.3) ------------------------------------------------------
 export const listListings = (params) =>
